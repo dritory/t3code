@@ -23185,5 +23185,7 @@
   "a924eb5997195690": "Discussion consacre la fenêtre d'un fil à la conversation. Code place d'abord les fichiers et le diff, avec la conversation à côté et la liste des fils à droite.",
   "33976a996a1b70e1": "Réinitialiser la disposition des fils à la valeur par défaut",
   "94433ae67b0bec33": "Disposition des fils",
-  "dc1047cc4a4ffa26": "code éditeur fichiers arborescence diff modifications dépôt ide conversation discussion à côté colonnes"
+  "dc1047cc4a4ffa26": "code éditeur fichiers arborescence diff modifications dépôt ide conversation discussion à côté colonnes",
+  "9b8416cab497912d": "Masquer les fichiers",
+  "bc5e609e39863e3a": "Afficher les fichiers"
 }

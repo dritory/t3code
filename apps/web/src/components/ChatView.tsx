@@ -436,6 +436,7 @@ import { ChatTerminalDrawers } from "./chat/ChatTerminalDrawers";
 import { RightPanelTerminalReconciler } from "./PersistentThreadTerminals";
 import { ChatColumn } from "./chat/ChatColumn";
 import { CODE_RAIL_DEFAULT_WIDTH } from "./code/codeLayout";
+import { ShowFilesButton } from "./code/ShowFilesButton";
 import { ChatRightPanel } from "./chat/ChatRightPanel";
 import type { RightPanelTabsHandle } from "./RightPanelTabs";
 import { useDraftEnvironmentRouting } from "./chat/useDraftEnvironmentRouting";
@@ -2778,6 +2779,12 @@ export default function ChatView(props: ChatViewProps) {
       void refreshVcsStatus({ environmentId, input: { cwd: gitStatusCwd, omitResult: true } });
     }
   });
+  const [codeRailHidden, setCodeRailHidden] = useLocalStorage(
+    "t3code:code-rail-hidden",
+    false,
+    Schema.Boolean,
+  );
+  const hideCodeRailStable = useStableCallback(() => setCodeRailHidden(true));
   const showChangesStable = useStableCallback((path: string | null) => {
     addDiffSurfaceStable();
     if (path !== null && activeThreadRef !== null) {
@@ -3872,7 +3879,11 @@ export default function ChatView(props: ChatViewProps) {
   const detailsTaskList = embedded ? null : findLatestTaskList(serverProjection);
 
   const codeRail =
-    codeLayout && rightPanelOpen && activeThreadRef !== null && activeWorkspaceRoot ? (
+    codeLayout &&
+    !codeRailHidden &&
+    rightPanelOpen &&
+    activeThreadRef !== null &&
+    activeWorkspaceRoot ? (
       <Suspense
         fallback={
           <div
@@ -3901,6 +3912,7 @@ export default function ChatView(props: ChatViewProps) {
           changesActive={activeRightPanelKind === "diff"}
           onOpenFile={openFileSurfaceStable}
           onShowChanges={showChangesStable}
+          onHide={hideCodeRailStable}
         />
       </Suspense>
     ) : null;
@@ -4622,6 +4634,9 @@ export default function ChatView(props: ChatViewProps) {
           sheet={shouldUsePlanSidebarSheet}
           fill={codeLayout}
           {...(codeLayout ? { atMainStart: codeRail === null } : {})}
+          {...(codeLayout && codeRailHidden
+            ? { leading: <ShowFilesButton onShow={() => setCodeRailHidden(false)} /> }
+            : {})}
           workspaceLayoutElement={workspaceLayoutElement}
           widthStorageKey={`t3code:preview-panel-width:${activeThreadKey}`}
           sheetAnimationDurationMs={panelAnimationsActive ? panelAnimationDurationMs : 0}

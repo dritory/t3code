@@ -23090,5 +23090,7 @@
   "a924eb5997195690": "Chat dedica a janela de uma thread à conversa. Código coloca os arquivos e o diff em primeiro lugar, com a conversa ao lado e a lista de threads à direita.",
   "33976a996a1b70e1": "Redefinir o layout da thread para o padrão",
   "94433ae67b0bec33": "Layout da thread",
-  "dc1047cc4a4ffa26": "código editor arquivos árvore diff alterações repositório ide conversa chat ao lado colunas"
+  "dc1047cc4a4ffa26": "código editor arquivos árvore diff alterações repositório ide conversa chat ao lado colunas",
+  "9b8416cab497912d": "Ocultar arquivos",
+  "bc5e609e39863e3a": "Mostrar arquivos"
 }

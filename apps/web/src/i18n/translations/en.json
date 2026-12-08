@@ -22788,5 +22788,7 @@
   "a924eb5997195690": "Chat gives a thread's window to the conversation. Code puts the files and the diff first, with the conversation beside them and the thread list on the right.",
   "33976a996a1b70e1": "Reset thread layout to default",
   "94433ae67b0bec33": "Thread layout",
-  "dc1047cc4a4ffa26": "code editor files tree diff changes repository ide conversation chat beside columns"
+  "dc1047cc4a4ffa26": "code editor files tree diff changes repository ide conversation chat beside columns",
+  "9b8416cab497912d": "Hide files",
+  "bc5e609e39863e3a": "Show files"
 }

@@ -23074,5 +23074,7 @@
   "a924eb5997195690": "Chat dedica la ventana de un hilo a la conversación. Código pone primero los archivos y el diff, con la conversación al lado y la lista de hilos a la derecha.",
   "33976a996a1b70e1": "Restablecer el diseño del hilo al valor predeterminado",
   "94433ae67b0bec33": "Diseño del hilo",
-  "dc1047cc4a4ffa26": "código editor archivos árbol diff cambios repositorio ide conversación chat al lado columnas"
+  "dc1047cc4a4ffa26": "código editor archivos árbol diff cambios repositorio ide conversación chat al lado columnas",
+  "9b8416cab497912d": "Ocultar archivos",
+  "bc5e609e39863e3a": "Mostrar archivos"
 }

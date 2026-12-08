@@ -152,6 +152,8 @@ export interface RightPanelTabsProps {
   fill?: boolean;
   /** The tab bar starts at the main area's leading edge, where the sidebar trigger or window controls float. */
   atMainStart?: boolean;
+  /** A control shown before the tabs. */
+  leading?: ReactNode;
   selectionScope?: string | null;
   surfaces: readonly RightPanelSurface[];
   environmentId: EnvironmentId | null;
@@ -1679,6 +1681,7 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
         )}
         data-right-panel-tabbar
       >
+        {props.leading}
         <div ref={attachTabStrip} className="flex h-full min-w-0 flex-1 items-center gap-1">
           <ScrollArea
             radius="none"

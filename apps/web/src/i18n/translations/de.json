@@ -23149,5 +23149,7 @@
   "a924eb5997195690": "Chat überlässt das Fenster eines Threads der Unterhaltung. Code stellt die Dateien und den Diff an den Anfang, mit der Unterhaltung daneben und der Thread-Liste rechts.",
   "33976a996a1b70e1": "Thread-Layout auf Standard zurücksetzen",
   "94433ae67b0bec33": "Thread-Layout",
-  "dc1047cc4a4ffa26": "code editor dateien baum diff änderungen repository ide unterhaltung chat daneben spalten"
+  "dc1047cc4a4ffa26": "code editor dateien baum diff änderungen repository ide unterhaltung chat daneben spalten",
+  "9b8416cab497912d": "Dateien ausblenden",
+  "bc5e609e39863e3a": "Dateien anzeigen"
 }

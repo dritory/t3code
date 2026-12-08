@@ -1,6 +1,7 @@
 import type { GitStatus } from "@pierre/trees";
 import type { EnvironmentId, ReviewDiffFileStat, ScopedThreadRef } from "@t3tools/contracts";
 import { T, useGT } from "gt-react";
+import { PanelLeftCloseIcon } from "lucide-react";
 import { type CSSProperties, memo } from "react";
 
 import { resolveDiffPathForWorkspace } from "~/diffFileActions";
@@ -11,6 +12,9 @@ import { cn } from "~/lib/utils";
 import { workspaceAreaProps } from "~/lib/workspaceFocus";
 import type { FileTabMode } from "~/rightPanelStore";
 import { COLLAPSED_SIDEBAR_TITLEBAR_INSET_CLASS } from "~/workspaceTitlebar";
+
+import { Button } from "~/components/ui/button";
+import { SharedTooltipTrigger } from "~/components/ui/shared-tooltip";
 
 import { DiffStatLabel } from "../chat/DiffStatLabel";
 import { PierreEntryIcon } from "../chat/PierreEntryIcon";
@@ -40,6 +44,7 @@ interface CodeRailProps {
   readonly onOpenFile: (relativePath: string, tabMode?: FileTabMode) => void;
   /** Shows the Changes diff, scrolled to `path` when one is given (named from the repository root). */
   readonly onShowChanges: (path: string | null) => void;
+  readonly onHide: () => void;
 }
 
 function changeStatus(file: ReviewDiffFileStat): GitStatus {
@@ -129,7 +134,7 @@ const CodeRail = memo(function CodeRail(props: CodeRailProps) {
     >
       <div
         className={cn(
-          "flex h-[var(--workspace-topbar-height)] min-h-[var(--workspace-topbar-height)] shrink-0 items-center gap-2 pr-3 pl-3",
+          "flex h-[var(--workspace-topbar-height)] min-h-[var(--workspace-topbar-height)] shrink-0 items-center gap-2 pr-1.5 pl-3",
           isElectron && "drag-region",
           COLLAPSED_SIDEBAR_TITLEBAR_INSET_CLASS,
         )}
@@ -145,6 +150,20 @@ const CodeRail = memo(function CodeRail(props: CodeRailProps) {
             className="text-2xs"
           />
         ) : null}
+        <SharedTooltipTrigger
+          render={
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-xs"
+              aria-label={gt`Hide files`}
+              onClick={props.onHide}
+            />
+          }
+          label={gt`Hide files`}
+        >
+          <PanelLeftCloseIcon />
+        </SharedTooltipTrigger>
       </div>
       <div className="flex max-h-[45%] min-h-0 shrink-0 flex-col overflow-y-auto px-1.5 pb-2">
         <button
