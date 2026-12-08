@@ -75,6 +75,8 @@ interface RightPanelActionsInput {
   readonly gitCwd: string | null;
   readonly activeProjectCwd: string | null;
   readonly onDiffPanelOpen: (() => void) | undefined;
+  /** The user opened or closed the whole panel with its toggle. */
+  readonly onRightPanelToggled?: (open: boolean) => void;
 }
 
 export function needsDeviceSetup(
@@ -114,6 +116,7 @@ export function useRightPanelActions(input: RightPanelActionsInput) {
     gitCwd,
     activeProjectCwd,
     onDiffPanelOpen,
+    onRightPanelToggled,
   } = input;
 
   const openPreview = useAtomCommand(previewEnvironment.open, { reportFailure: false });
@@ -257,6 +260,7 @@ export function useRightPanelActions(input: RightPanelActionsInput) {
   const activateRightPanelSurfaceStable = useStableCallback(activateRightPanelSurface);
   const toggleRightPanel = () => {
     if (!activeThreadRef) return;
+    onRightPanelToggled?.(!rightPanelOpen);
     if (rightPanelOpen) {
       closePreviewPanel();
       return;

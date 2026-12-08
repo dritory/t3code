@@ -13,13 +13,14 @@ import type {
   FileEditCompleteEvent,
 } from "@pierre/diffs/edit";
 import type { CodeViewHandle } from "@pierre/diffs/react";
-import { useEffect, useRef, useState, type MouseEvent } from "react";
+import { Fragment, useEffect, useRef, useState, type MouseEvent } from "react";
 
 import { useStableCallback } from "~/hooks/useStableCallback";
 import { fnv1a32 } from "~/lib/diffRendering";
 import { isEditableFocused } from "~/lib/editableFocus";
 import { useAtomQueryRunner } from "~/state/use-atom-query-runner";
 
+import { FileSaveConflictBanner } from "../files/FileSaveConflictBanner";
 import {
   changeFileSaveSession,
   useFileSaveSession,
@@ -71,6 +72,27 @@ export const createDiffEditor: EditorFactory<unknown, undefined> = (
   if (editorModule === null) throw new Error("The diff editor has not loaded.");
   return new editorModule.Editor(type, options, editStateKey);
 };
+
+const PREPARE_FRAME_LIMIT = 30;
+
+/**
+ * Waits until a diff can be edited. The rest of a partial diff reaches its instance a frame or
+ * more after the load the library's own wait covers, so that wait is repeated across frames.
+ */
+async function prepareDiffForEditing(
+  instance: () => { prepareForEditing: () => Promise<void> } | undefined,
+): Promise<void> {
+  for (let frame = 0; frame < PREPARE_FRAME_LIMIT; frame++) {
+    const prepared = await instance()
+      ?.prepareForEditing()
+      .then(
+        () => true,
+        () => false,
+      );
+    if (prepared !== false) return;
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+  }
+}
 
 function newSideContents(fileDiff: FileDiffMetadata): string {
   return fileDiff.additionLines.join("");
@@ -132,6 +154,7 @@ export function useDiffEditSession<LAnnotation>({
   const afterEndRef = useRef<{ fileKey: string; run: (fileDiff: FileDiffMetadata) => void } | null>(
     null,
   );
+  const droppedRef = useRef<string | null>(null);
   const readFile = useAtomQueryRunner(
     (target: FileSaveTarget) =>
       getProjectFileQueryAtom(target.environmentId, target.cwd, target.relativePath),
@@ -171,15 +194,19 @@ export function useDiffEditSession<LAnnotation>({
       ?.getRenderedItems()
       .find((item) => path.includes(item.element))?.id;
 
+  const renderedDiff = (fileKey: string) => {
+    const item = viewer()
+      ?.getInstance()
+      ?.getRenderedItems()
+      .find((candidate) => candidate.id === fileKey);
+    return item?.type === "diff" ? item : undefined;
+  };
+
   const beginEdit = async (fileKey: string, caret: DiffEditCaret) => {
     const index = shownFiles.findIndex((file) => file.fileKey === fileKey);
     const file = shownFiles[index];
     const target = file && !file.collapsed ? (editTarget?.(file.fileDiff) ?? null) : null;
-    const rendered = viewer()
-      ?.getInstance()
-      ?.getRenderedItems()
-      .find((item) => item.id === fileKey);
-    if (!file || target === null || rendered?.type !== "diff") return;
+    if (!file || target === null || renderedDiff(fileKey) === undefined) return;
     const request = {};
     requestRef.current = request;
     const [read] = await Promise.all([
@@ -189,7 +216,7 @@ export function useDiffEditSession<LAnnotation>({
       // file has no old side to load, so its diff is rebuilt from the file below.
       file.fileDiff.type === "new"
         ? undefined
-        : rendered.instance.prepareForEditing().catch(() => undefined),
+        : prepareDiffForEditing(() => renderedDiff(fileKey)?.instance),
     ]);
     if (requestRef.current !== request) return;
     if (read._tag !== "Success" || read.value.exists === false) return;
@@ -206,11 +233,14 @@ export function useDiffEditSession<LAnnotation>({
       });
     } else if (fileDiff.isPartial || !sameText(newSideContents(fileDiff), contents)) {
       // The diff is behind the file, or shows it decoded differently than a save would write it.
+      // Asking for a fresh diff lets the next click start from what is on disk.
+      onSaved?.();
       return;
     }
     focusRef.current = { fileKey, caret };
     savedContentsRef.current = null;
     afterEndRef.current = null;
+    droppedRef.current = null;
     setEditing({
       session: { target, file: { ...file, fileDiff, collapsed: false }, index },
       ended: null,
@@ -266,7 +296,10 @@ export function useDiffEditSession<LAnnotation>({
     const afterEnd = afterEndRef.current?.fileKey === item.id ? afterEndRef.current.run : null;
     afterEndRef.current = null;
     const contents = "newFile" in event ? event.newFile?.contents : undefined;
+    const dropped = droppedRef.current === item.id;
+    if (dropped) droppedRef.current = null;
     if (
+      dropped ||
       ended?.file.fileKey !== item.id ||
       item.type !== "diff" ||
       nextItem.type !== "diff" ||
@@ -308,6 +341,28 @@ export function useDiffEditSession<LAnnotation>({
     if ([...edited.values()].some(landed)) onSaved?.();
   });
 
+  // The user chose the file on disk over a draft the server refused, so the diff lets go of it.
+  const dropEdit = (fileKey: string) => {
+    if (fileKey === sessionKey) {
+      droppedRef.current = fileKey;
+      endSession();
+    }
+    setEdited((current) => {
+      if (!current.has(fileKey)) return current;
+      const next = new Map(current);
+      next.delete(fileKey);
+      return next;
+    });
+    onSaved?.();
+  };
+  // A file whose save is still out keeps a save session, so a refused draft can be settled.
+  const leased = [
+    ...(session === null ? [] : [{ kind: "session", entry: session }]),
+    ...[...edited.values()]
+      .filter((entry) => entry.savedOver === undefined && entry.file.fileKey !== sessionKey)
+      .map((entry) => ({ kind: "held", entry })),
+  ];
+
   const leaveSession = useStableCallback((event: Event) => {
     const path = event.composedPath();
     const fileKey = renderedFileKey(path);
@@ -343,14 +398,12 @@ export function useDiffEditSession<LAnnotation>({
       endSession();
       return true;
     },
-    lease:
-      session === null ? null : (
-        <DiffEditLease
-          key={`${session.target.cwd}\u0000${session.target.relativePath}`}
-          target={session.target}
-          onPendingChange={handlePendingChange}
-        />
-      ),
+    lease: leased.map(({ kind, entry }) => (
+      <Fragment key={`${kind}\u0000${entry.target.cwd}\u0000${entry.target.relativePath}`}>
+        <DiffEditLease target={entry.target} onPendingChange={handlePendingChange} />
+        <FileSaveConflictBanner target={entry.target} onLoad={() => dropEdit(entry.file.fileKey)} />
+      </Fragment>
+    )),
     viewProps: {
       editorOptions: { onAttach: handleAttach },
       onItemEditChange: handleEditChange,

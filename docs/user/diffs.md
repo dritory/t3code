@@ -6,8 +6,12 @@ Inspect changes, browse or edit workspace files, and send line-specific feedback
 
 Set **Settings → Appearance → Thread layout** to **Code** (web and desktop, saved per device), or run **Switch to code layout** in the command palette, to put the code first. Every thread then opens with a files column (the branch's changed files above the repository tree), the diff or an open file in the middle, the conversation beside it, and the thread list on the right.
 
-- Click a changed file to jump to it in the diff. Double-click it, or pick a file in the tree, to open it for editing.
-- The right panel toggle hides the code for one thread and gives the window back to the conversation; the thread remembers it.
+- Click a changed file to jump to it in the diff. Double-click it, or pick a file in the tree, to open it in a tab.
+- Click a line on the new side of an **Uncommitted** or **Changes** diff to type in it. Edits save by themselves, and `mod+s` saves at once. A commit's diff stays read-only.
+- If the file changed on disk while you were typing (the agent edited it, say), your edit is not saved over it. A banner asks whether to keep your version or load the file.
+- **Hide code** (the panel toggle above the conversation, `mod+alt+b`) folds the code away and gives the window to the conversation; **Show code** brings it back. Threads you have not opened yet follow your last choice.
+- **Hide files** in the files column gives its width to the code; **Show files** at the start of the tab bar brings it back.
+- The line under the conversation's title names the machine, the branch and the pull request. Click it for the full thread details.
 - A window too narrow for the columns keeps the chat layout.
 
 ## Diff pane

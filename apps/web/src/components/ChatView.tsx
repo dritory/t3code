@@ -437,6 +437,7 @@ import { RightPanelTerminalReconciler } from "./PersistentThreadTerminals";
 import { ChatColumn } from "./chat/ChatColumn";
 import { CODE_RAIL_DEFAULT_WIDTH } from "./code/codeLayout";
 import { ShowFilesButton } from "./code/ShowFilesButton";
+import { ThreadContextLine } from "./code/ThreadContextLine";
 import { ChatRightPanel } from "./chat/ChatRightPanel";
 import type { RightPanelTabsHandle } from "./RightPanelTabs";
 import { useDraftEnvironmentRouting } from "./chat/useDraftEnvironmentRouting";
@@ -2071,12 +2072,18 @@ export default function ChatView(props: ChatViewProps) {
   const threadLayout = useClientSettings((settings) => settings.threadLayout);
   const codeLayout =
     threadLayout === "code" && !embedded && !prefersPlanSidebarSheet && activeProject !== null;
+  // Folding the code away in one thread keeps it away in threads not opened yet.
+  const [codeFolded, setCodeFolded] = useLocalStorage(
+    "t3code:code-layout-folded",
+    false,
+    Schema.Boolean,
+  );
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the code layout opens each thread's panel once, in the persisted panel store, before that thread first paints
   useLayoutEffect(() => {
-    if (codeLayout && activeThreadRef !== null) {
+    if (codeLayout && !codeFolded && activeThreadRef !== null) {
       useRightPanelStore.getState().seedCodeLayout(activeThreadRef, diffAvailable);
     }
-  }, [activeThreadRef, codeLayout, diffAvailable]);
+  }, [activeThreadRef, codeFolded, codeLayout, diffAvailable]);
   const chatDocked = codeLayout && rightPanelOpen && !rightPanelMaximized;
   // A docked conversation sits at the window's end, so its header keeps the title bar's end.
   const inlineRightPanelOwnsTitleBar = rightPanelOpen && !shouldUsePlanSidebarSheet && !chatDocked;
@@ -2770,6 +2777,9 @@ export default function ChatView(props: ChatViewProps) {
     gitCwd,
     activeProjectCwd,
     onDiffPanelOpen,
+    onRightPanelToggled: (open) => {
+      if (codeLayout) setCodeFolded(!open);
+    },
   });
   const refreshVcsStatus = useAtomCommand(vcsEnvironment.refreshStatus, { reportFailure: false });
   const handleFileSaveStateStable = useStableCallback((relativePath: string, pending: boolean) => {
@@ -3839,6 +3849,7 @@ export default function ChatView(props: ChatViewProps) {
     onToggleTerminal: toggleTerminalVisibilityStable,
     onToggleThreadPanel: toggleThreadPanelStable,
     onToggleRightPanel: toggleRightPanelStable,
+    codeLayout,
   } satisfies PanelLayoutControlsProps;
   const rightPanelMaximizeShortcutLabel = shortcutLabelForCommand(
     keybindings,
@@ -3982,6 +3993,17 @@ export default function ChatView(props: ChatViewProps) {
             />
           </header>
         )}
+        {codeLayout && activeThreadRef !== null ? (
+          <ThreadContextLine
+            threadRef={activeThreadRef}
+            machine={activeEnvironmentOption?.machine ?? null}
+            machineLabel={activeEnvironmentOption?.label ?? activeEnvironment?.label ?? null}
+            branch={gitStatusQuery.data?.refName ?? activeThreadBranch}
+            worktree={activeThread.worktreePath !== null}
+            branchPr={gitStatusQuery.data?.pr ?? null}
+            onOpenDetails={toggleThreadPanelStable}
+          />
+        ) : null}
 
         <div className="relative flex min-h-0 min-w-0 flex-1">
           <ThreadFindCanvas

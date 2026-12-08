@@ -36,6 +36,8 @@ export interface PanelLayoutControlsProps {
   rightPanelOpen: boolean;
   rightPanelShortcutLabel: string | null;
   rightPanelUnavailableLabel?: string;
+  /** The right panel is the code layout's code, so its toggle is named for that. */
+  codeLayout?: boolean;
   onToggleTerminal: () => void;
   onToggleThreadPanel: () => void;
   onToggleRightPanel: () => void;
@@ -56,12 +58,18 @@ export const PanelLayoutControls = memo(function PanelLayoutControls({
   rightPanelOpen,
   rightPanelShortcutLabel,
   rightPanelUnavailableLabel,
+  codeLayout = false,
   onToggleTerminal,
   onToggleThreadPanel,
   onToggleRightPanel,
 }: PanelLayoutControlsProps) {
   const gt = useGT();
   const closeFromPanelByPointer = useRef(false);
+  const rightPanelToggleLabel = !codeLayout
+    ? gt`Toggle right panel`
+    : rightPanelOpen
+      ? gt`Hide code`
+      : gt`Show code`;
   const threadPanelToggle = (
     <Toggle
       className="relative shrink-0 [-webkit-app-region:no-drag]"
@@ -131,8 +139,10 @@ export const PanelLayoutControls = memo(function PanelLayoutControls({
           label={
             rightPanelAvailable
               ? rightPanelShortcutLabel
-                ? gt`Toggle right panel (${{ shortcut: rightPanelShortcutLabel }})`
-                : gt`Toggle right panel`
+                ? codeLayout
+                  ? `${rightPanelToggleLabel} (${rightPanelShortcutLabel})`
+                  : gt`Toggle right panel (${{ shortcut: rightPanelShortcutLabel }})`
+                : rightPanelToggleLabel
               : (rightPanelUnavailableLabel ?? gt`Right panel is unavailable`)
           }
           side="bottom"
@@ -153,7 +163,7 @@ export const PanelLayoutControls = memo(function PanelLayoutControls({
               onToggleRightPanel();
               if (shouldFocusChat) requestWorkspaceContentFocus();
             }}
-            aria-label={gt`Toggle right panel`}
+            aria-label={rightPanelToggleLabel}
             data-right-panel-toggle
             variant="ghost"
             size="sm"
