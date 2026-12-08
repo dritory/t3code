@@ -52,7 +52,7 @@ import {
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
 import { mediaFileReference } from "@t3tools/client-runtime/media-reference";
-import { FolderTree, Globe2, WrapTextIcon } from "lucide-react";
+import { DiffIcon, FolderTree, Globe2, WrapTextIcon } from "lucide-react";
 import * as Schema from "effect/Schema";
 import {
   lazy,
@@ -147,7 +147,8 @@ import {
   workspaceAssetResource,
 } from "./filePreviewMode";
 import { setMarkdownTaskChecked } from "@t3tools/shared/markdownTaskEdits";
-import { useFileChangeMarksCss } from "../code/useFileChangeMarks";
+import type { RemovedLines } from "../code/fileChangeMarks";
+import { useFileChangeMarks } from "../code/useFileChangeMarks";
 import { FileSaveConflictBanner } from "./FileSaveConflictBanner";
 import { changeFileSaveSession, useFileSaveSession } from "./fileSaveSessions";
 import { revisionedQuery } from "@t3tools/client-runtime/state/revisionedQuery";
@@ -947,7 +948,13 @@ interface EditableFileSurfaceProps {
   onEditorChange: (editor: FileEditor | null) => void;
   /** Appended to the viewer's stylesheet, for marks on its lines. */
   extraCss?: string;
+  /** Lines the branch removed, shown between the lines of the file. */
+  removedLines?: ReadonlyArray<RemovedLines>;
+  /** Leaves out the comment button that follows the pointer; a line number still starts a comment. */
+  quietGutter?: boolean;
 }
+
+const NO_REMOVED_LINES: ReadonlyArray<RemovedLines> = [];
 
 interface FileSelectionOverride {
   revealRequestId: number;
@@ -968,6 +975,8 @@ function EditableFileSurface({
   onPendingChange,
   onEditorChange,
   extraCss,
+  removedLines = NO_REMOVED_LINES,
+  quietGutter = false,
 }: EditableFileSurfaceProps) {
   const diffThemeName = useDiffThemeName(resolvedTheme);
   const messages = useMessages();
@@ -1038,6 +1047,17 @@ function EditableFileSurface({
     },
   };
 
+  const lineCount = externalFile.contents.split("\n").length;
+  const shownAnnotations: FileCommentLineAnnotation[] =
+    removedLines.length === 0
+      ? lineAnnotations
+      : [
+          ...lineAnnotations,
+          ...removedLines.map((run) => ({
+            lineNumber: Math.min(Math.max(run.afterLine, 1), lineCount),
+            metadata: { entries: [], removed: run.lines },
+          })),
+        ];
   const handleEditChange = ({
     file,
     editor,
@@ -1058,7 +1078,10 @@ function EditableFileSurface({
     setProjectFileQueryData(environmentId, cwd, relativePath, file.contents);
     changeFileSaveSession(saveTarget, file.contents);
     if (!nextLineAnnotations) return;
-    const remapped = remapFileCommentAnnotations(nextLineAnnotations);
+    if (nextLineAnnotations === shownAnnotations) return;
+    const remapped = remapFileCommentAnnotations(
+      nextLineAnnotations.filter((annotation) => annotation.metadata.removed === undefined),
+    );
     // The editor hands back the array it was given until an edit moves an annotation.
     setLineAnnotations((current) => (current === nextLineAnnotations ? current : remapped));
     for (const annotation of remapped) {
@@ -1216,7 +1239,7 @@ function EditableFileSurface({
             onEditChange={handleEditChange}
             options={{
               disableFileHeader: true,
-              enableGutterUtility: !hasOpenCommentForm,
+              enableGutterUtility: !hasOpenCommentForm && !quietGutter,
               enableLineSelection: !hasOpenCommentForm,
               onGutterUtilityClick: setSelectedRange,
               onLineSelectionChange: setSelectedRange,
@@ -1231,8 +1254,11 @@ function EditableFileSurface({
               onPostRender: handlePostRender,
             }}
             selectedLines={selectedRange}
-            lineAnnotations={lineAnnotations}
+            lineAnnotations={shownAnnotations}
             renderAnnotation={(annotation) => {
+              if (annotation.metadata.removed) {
+                return <RemovedLinesBlock lines={annotation.metadata.removed} />;
+              }
               // Sent comments stay annotated so a failed send can restore them at remapped lines.
               const entries = promptFileCommentEntries(
                 annotation.metadata.entries,
@@ -1268,6 +1294,14 @@ function EditableFileSurface({
         </Virtualizer>
       </div>
     </EditProvider>
+  );
+}
+
+function RemovedLinesBlock({ lines }: { lines: ReadonlyArray<string> }) {
+  return (
+    <pre className="m-0 overflow-x-auto border-l-2 border-destructive/60 bg-destructive/8 py-0.5 pl-3 font-mono text-xs leading-5 text-muted-foreground select-text">
+      {lines.join("\n")}
+    </pre>
   );
 }
 
@@ -1464,7 +1498,7 @@ function FilePreviewPanelContent({
   const [explorerOpen, setExplorerOpen] = useState(initialExplorerOpen);
   const [documentActionsSlot, setDocumentActionsSlot] = useState<HTMLElement | null>(null);
   const ownsExplorer = !explorerElsewhere || previewPath === null;
-  const changeMarksCss = useFileChangeMarksCss({
+  const changeMarks = useFileChangeMarks({
     environmentId,
     threadRef,
     cwd,
@@ -1478,6 +1512,11 @@ function FilePreviewPanelContent({
       explorerOpen,
       attachmentOpen: attachment !== undefined,
     });
+  const [showRemovedLines, setShowRemovedLines] = useLocalStorage(
+    "t3code:file-preview-removed-lines",
+    true,
+    Schema.Boolean,
+  );
   const [renderMarkdownPreferred, setRenderMarkdownPreferred] = useLocalStorage(
     RENDER_MARKDOWN_STORAGE_KEY,
     false,
@@ -1808,6 +1847,15 @@ function FilePreviewPanelContent({
               fileManagerAction={fileManagerAction}
             />
           ) : null}
+          {showsRawText && changeMarks.removed.length > 0 ? (
+            <FileSurfaceAction
+              label={showRemovedLines ? gt`Hide removed lines` : gt`Show removed lines`}
+              pressed={showRemovedLines}
+              onPress={() => setShowRemovedLines(!showRemovedLines)}
+            >
+              <DiffIcon className="size-3.5" />
+            </FileSurfaceAction>
+          ) : null}
           {showsRawText ? (
             <FileSurfaceAction
               label={wordWrap ? gt`Disable word wrap` : gt`Enable word wrap`}
@@ -2109,7 +2157,9 @@ function FilePreviewPanelContent({
                   onPostRender={fileLineReveal("virtualizer")}
                   onPendingChange={handlePendingChange}
                   onEditorChange={handleEditorChangeStable}
-                  extraCss={changeMarksCss}
+                  extraCss={changeMarks.css}
+                  removedLines={showRemovedLines ? changeMarks.removed : NO_REMOVED_LINES}
+                  quietGutter={changeMarksRevision !== undefined}
                 />
               </DiffWorkerPoolProvider>
             )

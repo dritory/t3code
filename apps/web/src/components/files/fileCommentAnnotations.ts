@@ -12,6 +12,8 @@ export interface FileCommentAnnotationEntry {
 
 export interface FileCommentAnnotationGroup {
   entries: FileCommentAnnotationEntry[];
+  /** Lines the branch removed here; such an annotation is derived from the diff, not kept as state. */
+  removed?: ReadonlyArray<string>;
 }
 
 export type FileCommentLineAnnotation = LineAnnotation<FileCommentAnnotationGroup>;

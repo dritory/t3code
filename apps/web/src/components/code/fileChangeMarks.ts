@@ -3,8 +3,13 @@ export interface FileChangeMarks {
   readonly added: ReadonlyArray<number>;
   /** Lines that replaced older ones. */
   readonly modified: ReadonlyArray<number>;
-  /** Lines with removed lines just above them; 0 stands for the end of the file. */
-  readonly removedAbove: ReadonlyArray<number>;
+  /** Runs of removed lines, each placed after the line of the new file it followed (0 for the top). */
+  readonly removed: ReadonlyArray<RemovedLines>;
+}
+
+export interface RemovedLines {
+  readonly afterLine: number;
+  readonly lines: ReadonlyArray<string>;
 }
 
 const HUNK_HEADER = /^@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@/;
@@ -16,29 +21,34 @@ const HUNK_HEADER = /^@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@/;
 export function fileChangeMarks(patch: string): FileChangeMarks {
   const added: number[] = [];
   const modified: number[] = [];
-  const removedAbove: number[] = [];
+  const removed: RemovedLines[] = [];
   let line = 0;
-  let removed = 0;
+  let unpaired = 0;
+  let run: string[] = [];
+  let runStart = 0;
   let inHunk = false;
   const closeRun = () => {
-    if (removed > 0) removedAbove.push(line);
-    removed = 0;
+    if (run.length > 0) removed.push({ afterLine: runStart - 1, lines: run });
+    run = [];
+    unpaired = 0;
   };
   for (const row of patch.split("\n")) {
     const header = HUNK_HEADER.exec(row);
     if (header) {
-      if (inHunk) closeRun();
+      closeRun();
       line = Number(header[1]);
       inHunk = true;
       continue;
     }
     if (!inHunk || row.startsWith("\\")) continue;
     if (row.startsWith("-")) {
-      removed += 1;
+      if (run.length === 0) runStart = line;
+      run.push(row.slice(1));
+      unpaired += 1;
     } else if (row.startsWith("+")) {
-      if (removed > 0) {
+      if (unpaired > 0) {
         modified.push(line);
-        removed -= 1;
+        unpaired -= 1;
       } else {
         added.push(line);
       }
@@ -48,8 +58,8 @@ export function fileChangeMarks(patch: string): FileChangeMarks {
       line += 1;
     }
   }
-  if (inHunk && removed > 0) removedAbove.push(0);
-  return { added, modified, removedAbove };
+  closeRun();
+  return { added, modified, removed };
 }
 
 const selectors = (lines: ReadonlyArray<number>) =>
@@ -68,7 +78,7 @@ export function fileChangeMarksCss(marks: FileChangeMarks): string {
       `${selectors(marks.modified)}{box-shadow:inset -2px 0 0 var(--info, #58a6ff) !important}`,
     );
   }
-  const removed = marks.removedAbove.filter((line) => line > 0);
+  const removed = marks.removed.map((run) => run.afterLine + 1);
   if (removed.length > 0) {
     rules.push(
       `${selectors(removed)}{background-image:linear-gradient(to bottom left, var(--diff-deletion-foreground, #f85149) 50%, transparent 50%) !important;background-size:5px 5px !important;background-position:top right !important;background-repeat:no-repeat !important}`,
