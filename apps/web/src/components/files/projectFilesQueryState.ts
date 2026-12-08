@@ -90,11 +90,25 @@ export function setProjectFileQueryData(
   contents: string,
 ): void {
   const atom = optimisticFileAtom(environmentId, cwd, relativePath);
+  const current = appAtomRegistry.get(atom);
+  // A draft keeps the revision it started from. A new one starts from what is on screen: the
+  // last write while its read is still on the way, otherwise the read itself. Taking it at
+  // write time instead would bless a file that changed on disk after the edit began.
+  const guard =
+    current === null
+      ? {
+          baseRevision: readProjectFile(environmentId, cwd, relativePath)?.revision,
+          conflict: false,
+        }
+      : current.saved
+        ? { baseRevision: current.data.revision, conflict: false }
+        : { baseRevision: current.baseRevision, conflict: current.conflict };
   if (!unsavedFileMounts.has(atom)) {
     unsavedFileMounts.set(atom, appAtomRegistry.mount(atom));
   }
   appAtomRegistry.set(atom, {
     saved: false,
+    ...guard,
     data: {
       relativePath,
       contents,
@@ -102,6 +116,11 @@ export function setProjectFileQueryData(
       truncated: false,
     },
   });
+}
+
+function readProjectFile(environmentId: EnvironmentId, cwd: string, relativePath: string) {
+  const result = appAtomRegistry.get(getProjectFileQueryAtom(environmentId, cwd, relativePath));
+  return Option.getOrUndefined(AsyncResult.value(result));
 }
 
 export function getOptimisticProjectFileQueryData(
@@ -119,39 +138,91 @@ export function getProjectFileContents(
 ): string | undefined {
   const optimistic = getOptimisticProjectFileQueryData(environmentId, cwd, relativePath);
   if (optimistic) return optimistic.contents;
-  const result = appAtomRegistry.get(getProjectFileQueryAtom(environmentId, cwd, relativePath));
-  const data = Option.getOrUndefined(AsyncResult.value(result));
+  const data = readProjectFile(environmentId, cwd, relativePath);
   return data?.exists === false ? undefined : data?.contents;
 }
 
-export function getUnsavedProjectFileQueryData(
+export interface UnsavedProjectFileDraft {
+  readonly contents: string;
+  /** The revision on disk the draft started from; undefined lets its write replace any file. */
+  readonly baseRevision: string | undefined;
+  /** The file changed on disk under the draft, and the user has not yet said which one stays. */
+  readonly conflict: boolean;
+}
+
+export function getUnsavedProjectFileDraft(
   environmentId: EnvironmentId,
   cwd: string,
   relativePath: string,
-): ProjectReadFileResult | null {
+): UnsavedProjectFileDraft | null {
   const optimistic = appAtomRegistry.get(optimisticFileAtom(environmentId, cwd, relativePath));
-  return !optimistic?.saved ? (optimistic?.data ?? null) : null;
+  if (!optimistic || optimistic.saved) return null;
+  const { baseRevision, conflict } = optimistic;
+  return { contents: optimistic.data.contents, baseRevision, conflict };
 }
 
+/** `revision` names what the write left on disk; older servers do not say. */
 export function confirmProjectFileQueryData(
   environmentId: EnvironmentId,
   cwd: string,
   relativePath: string,
   contents: string,
+  revision?: string,
 ): boolean {
   const atom = optimisticFileAtom(environmentId, cwd, relativePath);
   const optimisticFile = appAtomRegistry.get(atom);
-  if (optimisticFile?.data.contents !== contents) return false;
+  if (!optimisticFile) return false;
+  if (optimisticFile.data.contents !== contents) {
+    // A newer draft waits behind this write, and its own write expects what this one left on disk.
+    if (!optimisticFile.saved) {
+      appAtomRegistry.set(atom, { ...optimisticFile, baseRevision: revision });
+    }
+    return false;
+  }
 
   const queryAtom = getProjectFileQueryAtom(environmentId, cwd, relativePath);
   appAtomRegistry.set(atom, {
-    ...optimisticFile,
+    data: { ...optimisticFile.data, ...(revision === undefined ? {} : { revision }) },
     saved: true,
     confirmingQuery: queryAtom,
   });
   releaseUnsavedFile(atom);
   appAtomRegistry.refresh(queryAtom);
   return true;
+}
+
+/** The draft's write was refused: the file on disk is no longer the one the draft started from. */
+export function markProjectFileConflict(
+  environmentId: EnvironmentId,
+  cwd: string,
+  relativePath: string,
+): void {
+  const atom = optimisticFileAtom(environmentId, cwd, relativePath);
+  const draft = appAtomRegistry.get(atom);
+  if (!draft || draft.saved) return;
+  appAtomRegistry.set(atom, { ...draft, conflict: true });
+  // Reads were skipped while the draft was unsaved; this one has the file ready if the user loads it.
+  appAtomRegistry.refresh(getProjectFileQueryAtom(environmentId, cwd, relativePath));
+}
+
+export type ProjectFileConflictChoice = "keep" | "load";
+
+/** "keep" lets the draft's next write replace the file on disk; "load" drops the draft for that file. */
+export function resolveProjectFileConflict(
+  environmentId: EnvironmentId,
+  cwd: string,
+  relativePath: string,
+  choice: ProjectFileConflictChoice,
+): void {
+  const atom = optimisticFileAtom(environmentId, cwd, relativePath);
+  const draft = appAtomRegistry.get(atom);
+  if (!draft || draft.saved || !draft.conflict) return;
+  if (choice === "keep") {
+    appAtomRegistry.set(atom, { ...draft, baseRevision: undefined, conflict: false });
+    return;
+  }
+  clearProjectFileQueryData(environmentId, cwd, relativePath);
+  appAtomRegistry.refresh(getProjectFileQueryAtom(environmentId, cwd, relativePath));
 }
 
 export function resolveProjectFileQueryData(

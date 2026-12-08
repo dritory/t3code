@@ -161,6 +161,7 @@ it.layer(layerTest, { excludeTestServices: true })("WorkspaceFileSystemLive", (i
           contents: "export const answer = 42;\n",
           byteLength: 26,
           truncated: false,
+          revision: expect.any(String),
         });
 
         const bomContents = "\uFEFFexport const answer = 42;\n";
@@ -204,6 +205,7 @@ it.layer(layerTest, { excludeTestServices: true })("WorkspaceFileSystemLive", (i
           contents: "# Report\n",
           byteLength: 9,
           truncated: false,
+          revision: expect.any(String),
         });
 
         for (const relativePath of whitespaceFilePaths) {
@@ -235,6 +237,7 @@ it.layer(layerTest, { excludeTestServices: true })("WorkspaceFileSystemLive", (i
             contents: "# Notes\n",
             byteLength: 8,
             truncated: false,
+            revision: expect.any(String),
           });
         }),
     );
@@ -488,6 +491,51 @@ it.layer(layerTest, { excludeTestServices: true })("WorkspaceFileSystemLive", (i
           ),
         ),
       ),
+    );
+
+    it.effect("leaves a file that changed since the revision a save expects", () =>
+      Effect.gen(function* () {
+        const workspaceFileSystem = yield* WorkspaceFileSystem.WorkspaceFileSystem;
+        const fileSystem = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const cwd = yield* makeTempDir;
+        const file = path.join(cwd, "notes.md");
+        const save = (contents: string, expectedRevision: string | undefined) =>
+          workspaceFileSystem.writeFile({
+            cwd,
+            relativePath: "notes.md",
+            contents,
+            expectedRevision,
+          });
+        // The BOM is on disk but not in what an editor holds, and the revision has to agree anyway.
+        yield* writeTextFile(cwd, "notes.md", "\uFEFFfirst\n");
+        const read = yield* workspaceFileSystem.readFile({ cwd, relativePath: "notes.md" });
+        expect((yield* save(read.contents, read.revision)).revision).toBe(read.revision);
+
+        // Consecutive saves chain on the revision each one returns, without reading again.
+        const second = yield* save("second\n", read.revision);
+        const third = yield* save("third\n", second.revision);
+        expect(
+          (yield* workspaceFileSystem.readFile({ cwd, relativePath: "notes.md" })).revision,
+        ).toBe(third.revision);
+
+        yield* fileSystem.writeFileString(file, "written by someone else\n");
+        expect(yield* save("fourth\n", third.revision).pipe(Effect.flip)).toBeInstanceOf(
+          WorkspaceFileSystem.WorkspaceFileChangedError,
+        );
+        expect(yield* fileSystem.readFileString(file)).toBe("written by someone else\n");
+        // A retry of a save that already landed changes nothing, so it is not a conflict.
+        yield* save("written by someone else\n", third.revision);
+
+        yield* fileSystem.remove(file);
+        expect(yield* save("fourth\n", third.revision).pipe(Effect.flip)).toBeInstanceOf(
+          WorkspaceFileSystem.WorkspaceFileChangedError,
+        );
+        expect(yield* fileSystem.exists(file)).toBe(false);
+
+        yield* save("fourth\n", undefined);
+        expect(yield* fileSystem.readFileString(file)).toBe("fourth\n");
+      }),
     );
 
     it.effect("rejects writes outside the workspace root", () =>

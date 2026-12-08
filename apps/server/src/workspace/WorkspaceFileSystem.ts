@@ -1,4 +1,5 @@
 // @effect-diagnostics nodeBuiltinImport:off
+import * as NodeCrypto from "node:crypto";
 import * as NodeFS from "node:fs";
 import * as NodeFSP from "node:fs/promises";
 
@@ -112,6 +113,19 @@ export class WorkspaceBinaryFileError extends Schema.TaggedError<WorkspaceBinary
   }
 }
 
+export class WorkspaceFileChangedError extends Schema.TaggedError<WorkspaceFileChangedError>()(
+  "WorkspaceFileChangedError",
+  {
+    workspaceRoot: Schema.String,
+    relativePath: Schema.String,
+    resolvedPath: Schema.String,
+  },
+) {
+  override get message(): string {
+    return `Workspace file '${this.relativePath}' in '${this.workspaceRoot}' changed on disk since it was read: ${this.resolvedPath}`;
+  }
+}
+
 export const WorkspaceFileSystemError = Schema.Union([
   WorkspaceFileSystemOperationError,
   WorkspaceFilePathEscapeError,
@@ -133,12 +147,16 @@ export class WorkspaceFileSystem extends Context.Service<
       ProjectReadFileResult,
       WorkspaceFileSystemError | WorkspacePaths.WorkspacePathOutsideRootError
     >;
-    /** Writes inside a known workspace only. */
+    /**
+     * Writes inside a known workspace only. With `expectedRevision`, a file that
+     * changed since that revision is left alone.
+     */
     readonly writeFile: (
       input: ProjectWriteFileInput,
     ) => Effect.Effect<
       ProjectWriteFileResult,
       | WorkspaceFileSystemError
+      | WorkspaceFileChangedError
       | WorkspacePaths.WorkspacePathOutsideRootError
       | KnownWorkspaces.UnknownWorkspaceError
     >;
@@ -161,6 +179,37 @@ async function startsWithUtf8Bom(filePath: string): Promise<boolean> {
     return bytesRead === 3 && buffer[0] === 0xef && buffer[1] === 0xbb && buffer[2] === 0xbf;
   } catch {
     return false;
+  } finally {
+    await handle.close();
+  }
+}
+
+// A revision names a file's exact bytes, BOM included, so a read and a write of the same contents agree.
+const revisionOf = (bytes: Uint8Array) =>
+  NodeCrypto.createHash("sha256").update(bytes).digest("hex");
+
+/** Null when no regular file is there. Hashes in chunks: the file on disk may have grown large. */
+async function revisionOnDisk(filePath: string): Promise<string | null> {
+  const handle = await NodeFSP.open(
+    filePath,
+    NodeFS.constants.O_RDONLY |
+      (NodeFS.constants.O_NOFOLLOW ?? 0) |
+      (NodeFS.constants.O_NONBLOCK ?? 0),
+  ).catch((error: NodeJS.ErrnoException) => {
+    if (error.code === "ENOENT") return null;
+    throw error;
+  });
+  if (!handle) return null;
+  try {
+    if (!(await handle.stat()).isFile()) return null;
+    const hash = NodeCrypto.createHash("sha256");
+    const buffer = Buffer.allocUnsafe(64 * 1024);
+    for (;;) {
+      const { bytesRead } = await handle.read(buffer, 0, buffer.length, null);
+      if (bytesRead === 0) break;
+      hash.update(buffer.subarray(0, bytesRead));
+    }
+    return hash.digest("hex");
   } finally {
     await handle.close();
   }
@@ -501,6 +550,8 @@ export const make = Effect.gen(function* () {
             byteLength: truncated ? stat.size : offset,
             truncated,
             ...(target.outsideRoot ? { readOnly: true } : {}),
+            // A truncated read cannot name the whole file, and is not editable anyway.
+            ...(truncated ? {} : { revision: revisionOf(fileBytes) }),
           };
         }),
       (handle) =>
@@ -617,7 +668,30 @@ export const make = Effect.gen(function* () {
       replacesFile &&
       !input.contents.startsWith(UTF8_BOM) &&
       (yield* Effect.promise(() => startsWithUtf8Bom(realTargetPath)));
-    const contents = keepsBom ? UTF8_BOM + input.contents : input.contents;
+    const bytes = Buffer.from(keepsBom ? UTF8_BOM + input.contents : input.contents, "utf8");
+    const revision = revisionOf(bytes);
+    if (input.expectedRevision !== undefined) {
+      const current = yield* Effect.tryPromise({
+        try: () => revisionOnDisk(realTargetPath),
+        catch: (cause) =>
+          new WorkspaceFileSystemOperationError({
+            workspaceRoot: input.cwd,
+            relativePath: input.relativePath,
+            resolvedPath: realTargetPath,
+            operationPath: realTargetPath,
+            operation: "read",
+            cause,
+          }),
+      });
+      // Writing what is already there loses nothing, so a retry whose first reply was lost passes.
+      if (current !== input.expectedRevision && current !== revision) {
+        return yield* new WorkspaceFileChangedError({
+          workspaceRoot: input.cwd,
+          relativePath: input.relativePath,
+          resolvedPath: realTargetPath,
+        });
+      }
+    }
 
     yield* fileSystem.makeDirectory(path.dirname(realTargetPath), { recursive: true }).pipe(
       Effect.mapError(
@@ -635,7 +709,7 @@ export const make = Effect.gen(function* () {
     yield* Effect.tryPromise({
       // A symlink swapped in after the check is not followed. Windows lacks O_NOFOLLOW.
       try: () =>
-        NodeFSP.writeFile(realTargetPath, contents, {
+        NodeFSP.writeFile(realTargetPath, bytes, {
           flag:
             NodeFS.constants.O_WRONLY |
             NodeFS.constants.O_CREAT |
@@ -658,7 +732,7 @@ export const make = Effect.gen(function* () {
     if (!replacesFile) {
       yield* workspaceEntries.refresh(input.cwd);
     }
-    return { relativePath: target.relativePath };
+    return { relativePath: target.relativePath, revision };
   });
 
   return WorkspaceFileSystem.of({ getMetadata, readFile, writeFile });

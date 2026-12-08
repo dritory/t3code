@@ -21940,6 +21940,8 @@
   "84c900d1ae72adc6": "Save",
   "5912d817be03247a": "The file changed on disk while you were editing. Saving replaces that change.",
   "0b1e6f5608826387": "Load the file and drop my changes",
+  "bfd76750e5306961": "The file changed on disk while you were editing, so your changes are not saved.",
+  "22039ec2757b28f9": "Keep my version",
   "f47b4c06aeb77c1c": "Loading the workflow files…",
   "c7e4523200298174": [
     "Every file in",

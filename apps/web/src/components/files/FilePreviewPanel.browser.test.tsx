@@ -173,7 +173,7 @@ vi.mock(import("./projectFilesQueryState"), async (original) => ({
     refresh: state.fileRefresh,
   }),
   getOptimisticProjectFileQueryData: () => state.optimistic,
-  getUnsavedProjectFileQueryData: () => null,
+  getUnsavedProjectFileDraft: () => null,
   setProjectFileQueryData: (
     _environmentId: EnvironmentId,
     _cwd: string,
@@ -206,7 +206,7 @@ function setup() {
   state.diffWorkersReady = true;
   let mints = 0;
   state.mintUrl.mockReset().mockImplementation(async () => `/assets/report.docx?mint=${++mints}`);
-  state.writeFile.mockReset().mockResolvedValue(AsyncResult.success(undefined));
+  state.writeFile.mockReset().mockResolvedValue(AsyncResult.success({}));
   return {
     [Symbol.dispose]() {
       for (const [index, key] of keys.entries()) {

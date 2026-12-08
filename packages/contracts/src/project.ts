@@ -494,6 +494,9 @@ export const ProjectReadFileResult = Schema.Struct({
   exists: Schema.optional(Schema.Boolean),
   // True when a link takes a workspace path outside the root, where writes are refused.
   readOnly: Schema.optional(Schema.Boolean),
+  // Names the bytes on disk this read returned, for `ProjectWriteFileInput.expectedRevision`.
+  // Omitted by older servers, for an absent file, and for a truncated read.
+  revision: Schema.optional(Schema.NonEmptyString),
 });
 export type ProjectReadFileResult = typeof ProjectReadFileResult.Type;
 
@@ -558,11 +561,16 @@ export const ProjectWriteFileInput = Schema.Struct({
   cwd: TrimmedNonEmptyString,
   relativePath: Schema.NonEmptyString.check(Schema.isMaxLength(PROJECT_FILE_PATH_MAX_LENGTH)),
   contents: Schema.String,
+  // The revision the edit started from. The write is refused with `ProjectWriteFileConflictError`
+  // once the file on disk has another one; omitted, the write replaces whatever is there.
+  expectedRevision: Schema.optional(Schema.NonEmptyString),
 });
 export type ProjectWriteFileInput = typeof ProjectWriteFileInput.Type;
 
 export const ProjectWriteFileResult = Schema.Struct({
   relativePath: Schema.NonEmptyString,
+  // The file as written, for the next write's `expectedRevision`. Omitted by older servers.
+  revision: Schema.optional(Schema.NonEmptyString),
 });
 export type ProjectWriteFileResult = typeof ProjectWriteFileResult.Type;
 
@@ -616,5 +624,18 @@ export class ProjectWriteFileError extends Schema.TaggedError<ProjectWriteFileEr
         decodedProjectErrorMessage(props) ??
         `Failed to write workspace file '${props.relativePath}' in '${props.cwd}'.`,
     } as any);
+  }
+}
+
+/** The file changed on disk, or is gone, since the revision the write expected. Nothing was written. */
+export class ProjectWriteFileConflictError extends Schema.TaggedError<ProjectWriteFileConflictError>()(
+  "ProjectWriteFileConflictError",
+  {
+    cwd: TrimmedNonEmptyString,
+    relativePath: Schema.NonEmptyString,
+  },
+) {
+  override get message(): string {
+    return `Workspace file '${this.relativePath}' in '${this.cwd}' changed on disk since it was read.`;
   }
 }

@@ -42,7 +42,16 @@ export type {
 export type OptimisticProjectFile = {
   readonly data: ProjectReadFileResult;
 } & (
-  | { readonly saved: false }
+  | {
+      readonly saved: false;
+      /**
+       * The revision on disk this draft started from, which its write expects. Undefined when it
+       * is not known, or once the user chose to replace whatever is there.
+       */
+      readonly baseRevision: string | undefined;
+      /** A write was refused because the file moved past `baseRevision`; saving waits for the user. */
+      readonly conflict: boolean;
+    }
   | {
       readonly saved: true;
       /** Only this query's next successful answer can replace the saved contents. */

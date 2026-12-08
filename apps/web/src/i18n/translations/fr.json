@@ -22336,6 +22336,8 @@
   "84c900d1ae72adc6": "Enregistrer",
   "5912d817be03247a": "Le fichier a changé sur le disque pendant votre modification. L’enregistrement remplace ce changement.",
   "0b1e6f5608826387": "Charger le fichier et abandonner mes modifications",
+  "bfd76750e5306961": "Le fichier a changé sur le disque pendant que vous le modifiiez, vos modifications ne sont donc pas enregistrées.",
+  "22039ec2757b28f9": "Conserver ma version",
   "f47b4c06aeb77c1c": "Chargement des fichiers de workflow…",
   "c7e4523200298174": [
     "Chaque fichier de",

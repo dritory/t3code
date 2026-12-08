@@ -27,7 +27,7 @@ vi.mock(import("~/state/session"), async (original) => {
 vi.mock(import("./projectFilesQueryState"), async (original) => ({
   ...(await original()),
   confirmProjectFileQueryData: () => true,
-  getUnsavedProjectFileQueryData: getUnsavedFile,
+  getUnsavedProjectFileDraft: getUnsavedFile,
 }));
 
 import { changeFileSaveSession, useFileSaveSession } from "./fileSaveSessions";
@@ -56,7 +56,7 @@ describe("file save sessions in React", () => {
     runAtomCommand.mockReset().mockImplementation(
       () =>
         new Promise((resolve) => {
-          finishWrite = () => resolve(AsyncResult.success(undefined));
+          finishWrite = () => resolve(AsyncResult.success({ relativePath: "README.md" }));
         }),
     );
     getUnsavedFile.mockReset().mockReturnValue(null);
@@ -68,7 +68,7 @@ describe("file save sessions in React", () => {
     );
     using _timers = fakeTimers();
     // An edit lands in the query cache, unconfirmed until its write settles.
-    getUnsavedFile.mockReturnValue({ contents: "draft" });
+    getUnsavedFile.mockReturnValue({ contents: "draft", baseRevision: "opened", conflict: false });
     changeFileSaveSession(target, "draft");
 
     await screen.rerender(
@@ -83,7 +83,12 @@ describe("file save sessions in React", () => {
     expect(runAtomCommand.mock.calls.map(([, , request]) => request)).toEqual([
       {
         environmentId: target.environmentId,
-        input: { cwd: "/workspace", relativePath: "README.md", contents: "draft" },
+        input: {
+          cwd: "/workspace",
+          relativePath: "README.md",
+          contents: "draft",
+          expectedRevision: "opened",
+        },
       },
     ]);
     expect(onPendingChange).toHaveBeenLastCalledWith("README.md", false);

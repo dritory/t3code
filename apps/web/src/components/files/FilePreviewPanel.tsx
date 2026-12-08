@@ -145,6 +145,7 @@ import {
   workspaceAssetResource,
 } from "./filePreviewMode";
 import { setMarkdownTaskChecked } from "@t3tools/shared/markdownTaskEdits";
+import { FileSaveConflictBanner } from "./FileSaveConflictBanner";
 import { changeFileSaveSession, useFileSaveSession } from "./fileSaveSessions";
 import { revisionedQuery } from "@t3tools/client-runtime/state/revisionedQuery";
 import {
@@ -908,11 +909,12 @@ function editableFileContents(
   cwd: string,
   relativePath: string,
   contents: string,
+  reload = 0,
 ): FileContents {
   return {
     name: relativePath,
     contents,
-    cacheKey: `editor:${environmentId}:${projectFileCacheKey(cwd, relativePath, contents)}`,
+    cacheKey: `editor:${environmentId}:${reload}:${projectFileCacheKey(cwd, relativePath, contents)}`,
   };
 }
 
@@ -986,13 +988,13 @@ function EditableFileSurface({
     editableFileContents(environmentId, cwd, relativePath, contents),
   );
   const [editedContents, setEditedContents] = useState<string | null>(null);
-  if (contents !== (editedContents ?? externalFile.contents)) {
-    setExternalFile(editableFileContents(environmentId, cwd, relativePath, contents));
+  const showExternalContents = (next: string, reload?: number) => {
+    setExternalFile(editableFileContents(environmentId, cwd, relativePath, next, reload));
     setEditedContents(null);
     // A reload from disk can remove the line a comment draft sits on; the draft would stay
     // hidden yet keep line selection and the comment button off for the whole file.
     // Lone CR breaks lines too, as the editor and resolveRevealLine count them.
-    const lineCount = contents.split(/\r\n|\r|\n/).length;
+    const lineCount = next.split(/\r\n|\r|\n/).length;
     if (lineAnnotations.some((annotation) => annotation.lineNumber > lineCount)) {
       setLineAnnotations(
         lineAnnotations.flatMap((annotation) => {
@@ -1002,7 +1004,18 @@ function EditableFileSurface({
         }),
       );
     }
-  }
+  };
+  if (contents !== (editedContents ?? externalFile.contents)) showExternalContents(contents);
+  // The editor keeps its own text unless it is handed a file unlike the last one, and the file
+  // on disk can be that last one (the agent put it back). So a dropped draft hands the editor
+  // the file under a key it has not seen.
+  const draftDrops = useRef(0);
+  const showFileOnDisk = () => {
+    const onDisk = getProjectFileContents(environmentId, cwd, relativePath);
+    if (onDisk === undefined) return;
+    draftDrops.current += 1;
+    showExternalContents(onDisk, draftDrops.current);
+  };
   const { ready: editable, onPostRender: onEditablePostRender } =
     useEditableAfterHighlight(externalFile);
   const editorRef = useRef<FileEditor | null>(null);
@@ -1179,6 +1192,7 @@ function EditableFileSurface({
 
   return (
     <EditProvider createEditor={createFileEditor}>
+      <FileSaveConflictBanner target={saveTarget} onLoad={showFileOnDisk} />
       <div ref={surfaceRef} className="flex min-h-0 flex-1">
         <Virtualizer
           className="file-preview-virtualizer min-h-0 flex-1 overflow-auto"
@@ -1285,14 +1299,17 @@ function RenderedMarkdownSurface({
       };
 
   return (
-    <ChunkedMarkdown
-      {...splitMarkdown(contents, undefined, { math })}
-      cwd={cwd}
-      relativePath={relativePath}
-      threadRef={threadRef}
-      workspaceMutationId={workspaceMutationId}
-      onTaskListChange={onTaskListChange}
-    />
+    <>
+      <FileSaveConflictBanner target={saveTarget} />
+      <ChunkedMarkdown
+        {...splitMarkdown(contents, undefined, { math })}
+        cwd={cwd}
+        relativePath={relativePath}
+        threadRef={threadRef}
+        workspaceMutationId={workspaceMutationId}
+        onTaskListChange={onTaskListChange}
+      />
+    </>
   );
 }
 

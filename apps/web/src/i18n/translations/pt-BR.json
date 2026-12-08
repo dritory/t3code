@@ -22241,6 +22241,8 @@
   "84c900d1ae72adc6": "Salvar",
   "5912d817be03247a": "O arquivo mudou no disco enquanto você editava. Salvar substitui essa alteração.",
   "0b1e6f5608826387": "Carregar o arquivo e descartar minhas alterações",
+  "bfd76750e5306961": "O arquivo mudou no disco enquanto você editava, então suas alterações não foram salvas.",
+  "22039ec2757b28f9": "Manter minha versão",
   "f47b4c06aeb77c1c": "Carregando os arquivos de workflow…",
   "c7e4523200298174": [
     "Cada arquivo em",
