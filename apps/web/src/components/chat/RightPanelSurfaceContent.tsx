@@ -71,6 +71,8 @@ interface RightPanelFileProps {
   readonly projectName: string | null;
   readonly workspaceRoot: string | undefined;
   readonly explorerElsewhere: boolean;
+  /** The workspace revision to mark an open file's changed lines under; undefined leaves them unmarked. */
+  readonly changeMarksRevision: string | null | undefined;
   readonly availableEditors: ReadonlyArray<EditorId>;
   readonly pendingSurfaceIds: ReadonlySet<string>;
   readonly onOpenFile: (relativePath: string, tabMode?: FileTabMode) => void;
@@ -305,6 +307,7 @@ export function RightPanelSurfaceContent(props: {
             }`}
             environmentId={props.environmentId}
             explorerElsewhere={files.explorerElsewhere}
+            changeMarksRevision={files.changeMarksRevision}
             cwd={files.workspaceRoot ?? ""}
             projectName={files.projectName ?? ""}
             projectId={files.projectId}

@@ -147,6 +147,7 @@ import {
   workspaceAssetResource,
 } from "./filePreviewMode";
 import { setMarkdownTaskChecked } from "@t3tools/shared/markdownTaskEdits";
+import { useFileChangeMarksCss } from "../code/useFileChangeMarks";
 import { FileSaveConflictBanner } from "./FileSaveConflictBanner";
 import { changeFileSaveSession, useFileSaveSession } from "./fileSaveSessions";
 import { revisionedQuery } from "@t3tools/client-runtime/state/revisionedQuery";
@@ -164,6 +165,7 @@ interface FilePreviewPanelProps {
   environmentId: EnvironmentId;
   /** The tree has a column of its own (the code layout), so an open file shows without one. */
   explorerElsewhere?: boolean;
+  changeMarksRevision?: string | null | undefined;
   cwd: string;
   projectName: string;
   projectId?: ProjectId | undefined;
@@ -943,6 +945,8 @@ interface EditableFileSurfaceProps {
   onPostRender: FilePostRender;
   onPendingChange: (relativePath: string, pending: boolean) => void;
   onEditorChange: (editor: FileEditor | null) => void;
+  /** Appended to the viewer's stylesheet, for marks on its lines. */
+  extraCss?: string;
 }
 
 interface FileSelectionOverride {
@@ -963,6 +967,7 @@ function EditableFileSurface({
   onPostRender,
   onPendingChange,
   onEditorChange,
+  extraCss,
 }: EditableFileSurfaceProps) {
   const diffThemeName = useDiffThemeName(resolvedTheme);
   const messages = useMessages();
@@ -1220,7 +1225,9 @@ function EditableFileSurface({
               theme: diffThemeName,
               preferredHighlighter: PREFERRED_HIGHLIGHTER,
               themeType: resolvedTheme,
-              unsafeCSS: FILE_LINK_REVEAL_UNSAFE_CSS,
+              unsafeCSS: extraCss
+                ? `${FILE_LINK_REVEAL_UNSAFE_CSS}\n${extraCss}`
+                : FILE_LINK_REVEAL_UNSAFE_CSS,
               onPostRender: handlePostRender,
             }}
             selectedLines={selectedRange}
@@ -1376,6 +1383,7 @@ function FilePreviewPanelContent({
   selectedFilePending,
   workspaceMutationId,
   explorerElsewhere = false,
+  changeMarksRevision,
 }: FilePreviewPanelProps) {
   const handlePendingChange = useStableCallback((path: string, pending: boolean) => {
     if (pending) useRightPanelStore.getState().keepFile(threadRef, path);
@@ -1456,6 +1464,13 @@ function FilePreviewPanelContent({
   const [explorerOpen, setExplorerOpen] = useState(initialExplorerOpen);
   const [documentActionsSlot, setDocumentActionsSlot] = useState<HTMLElement | null>(null);
   const ownsExplorer = !explorerElsewhere || previewPath === null;
+  const changeMarksCss = useFileChangeMarksCss({
+    environmentId,
+    threadRef,
+    cwd,
+    relativePath: isHostFile ? null : previewPath,
+    revision: changeMarksRevision,
+  });
   const showExplorer =
     ownsExplorer &&
     shouldShowFileExplorer({
@@ -2094,6 +2109,7 @@ function FilePreviewPanelContent({
                   onPostRender={fileLineReveal("virtualizer")}
                   onPendingChange={handlePendingChange}
                   onEditorChange={handleEditorChangeStable}
+                  extraCss={changeMarksCss}
                 />
               </DiffWorkerPoolProvider>
             )

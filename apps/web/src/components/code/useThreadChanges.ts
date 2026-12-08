@@ -26,6 +26,8 @@ export interface ThreadChanges {
   /** Changed paths are named from here, which can sit above the thread's folder. */
   readonly repositoryRoot: string | undefined;
   readonly isRepo: boolean;
+  /** Changes with Git status, for reads that must follow a commit or checkout. */
+  readonly statusRevision: string | undefined;
   readonly refresh: () => void;
 }
 
@@ -78,6 +80,7 @@ export function useThreadChanges(input: {
     error: preview.error,
     repositoryRoot: status.data?.workingTree.rootPath,
     isRepo: status.data?.isRepo ?? true,
+    statusRevision,
     refresh: preview.refresh,
   };
 }

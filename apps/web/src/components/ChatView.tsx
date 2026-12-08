@@ -3827,6 +3827,7 @@ export default function ChatView(props: ChatViewProps) {
         projectName: activeProject?.title ?? null,
         workspaceRoot: activeWorkspaceRoot,
         explorerElsewhere: codeLayout,
+        changeMarksRevision: codeLayout ? workspaceRevision.revision : undefined,
         availableEditors,
         pendingSurfaceIds: pendingFileSurfaceIds,
         onOpenFile: openFileSurfaceStable,

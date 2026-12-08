@@ -1,8 +1,8 @@
 import type { GitStatus } from "@pierre/trees";
 import type { EnvironmentId, ReviewDiffFileStat, ScopedThreadRef } from "@t3tools/contracts";
 import { T, useGT } from "gt-react";
-import { PanelLeftCloseIcon } from "lucide-react";
-import { type CSSProperties, memo } from "react";
+import { ChevronDownIcon, ChevronRightIcon, PanelLeftCloseIcon } from "lucide-react";
+import { type CSSProperties, memo, useState } from "react";
 
 import { resolveDiffPathForWorkspace } from "~/diffFileActions";
 import { isElectron } from "~/env";
@@ -20,6 +20,7 @@ import { DiffStatLabel } from "../chat/DiffStatLabel";
 import { PierreEntryIcon } from "../chat/PierreEntryIcon";
 import FileBrowserPanel from "../files/FileBrowserPanel";
 import { RightPanelResizeHandle } from "../preview/RightPanelResizeHandle";
+import { CHANGE_GROUPS, type ChangeGroup, changeGroupOf } from "./changeGroups";
 import { CODE_RAIL_DEFAULT_WIDTH } from "./codeLayout";
 import { useThreadChanges } from "./useThreadChanges";
 
@@ -103,8 +104,22 @@ const CodeRail = memo(function CodeRail(props: CodeRailProps) {
       workspaceRoot: props.cwd,
       repositoryRoot: changes.repositoryRoot,
     });
-    return { file, workspacePath, status: changeStatus(file) };
+    return { file, workspacePath, status: changeStatus(file), group: changeGroupOf(file.path) };
   });
+  // Lockfiles, catalogs and snapshots rarely need reading, so their group starts folded.
+  const [folded, setFolded] = useState<ReadonlySet<ChangeGroup>>(() => new Set(["mechanical"]));
+  const groups = CHANGE_GROUPS.map((group) => ({
+    group,
+    rows: rows.filter((row) => row.group === group),
+  })).filter((entry) => entry.rows.length > 0);
+  const grouped = groups.length > 1;
+  const groupLabel: Record<ChangeGroup, string> = {
+    interface: gt`Contracts and schemas`,
+    code: gt({ context: "group of changed source files" })`Code`,
+    test: gt({ context: "group of changed test files" })`Tests`,
+    docs: gt({ context: "group of changed documentation files" })`Docs`,
+    mechanical: gt`Generated and mechanical`,
+  };
   const latestTurnPaths = new Set(props.latestTurnFiles.map((file) => file.path));
   const additions = changes.files.reduce((total, file) => total + file.additions, 0);
   const deletions = changes.files.reduce((total, file) => total + file.deletions, 0);
@@ -180,48 +195,91 @@ const CodeRail = memo(function CodeRail(props: CodeRailProps) {
           </span>
           <span className="text-muted-foreground tabular-nums">{changes.files.length}</span>
         </button>
-        {rows.map(({ file, workspacePath, status }) => {
-          const slash = file.path.lastIndexOf("/");
-          const name = slash === -1 ? file.path : file.path.slice(slash + 1);
-          const directory = slash === -1 ? "" : file.path.slice(0, slash);
-          const touched = workspacePath !== null && latestTurnPaths.has(workspacePath);
+        {groups.map(({ group, rows: groupRows }) => {
+          const isFolded = grouped && folded.has(group);
+          const FoldIcon = isFolded ? ChevronRightIcon : ChevronDownIcon;
           return (
-            <button
-              key={`${file.previousPath ?? ""}\u0000${file.path}`}
-              type="button"
-              className="flex h-7 shrink-0 items-center gap-1.5 rounded-md px-2 text-left text-xs outline-hidden hover:bg-foreground/7 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
-              onClick={() => props.onShowChanges(file.path)}
-              onDoubleClick={() => {
-                if (workspacePath !== null && status !== "deleted")
-                  props.onOpenFile(workspacePath, "kept");
-              }}
-            >
-              <span
-                role="img"
-                aria-label={statusLabel[status]}
-                className={cn("w-3 shrink-0 text-center font-mono text-3xs", STATUS_CLASS[status])}
-              >
-                {STATUS_LETTER[status]}
-              </span>
-              <PierreEntryIcon pathValue={file.path} kind="file" theme={theme} />
-              <span className={cn("shrink-0 truncate", status === "deleted" && "line-through")}>
-                {name}
-              </span>
-              <span className="min-w-0 flex-1 truncate text-muted-foreground">{directory}</span>
-              {touched ? (
-                <span
-                  role="img"
-                  aria-label={gt`Changed in the latest turn`}
-                  className="size-1.5 shrink-0 rounded-full bg-info"
-                />
+            <div key={group} className="flex shrink-0 flex-col">
+              {grouped ? (
+                <button
+                  type="button"
+                  aria-expanded={!isFolded}
+                  className="mt-1 flex h-6 shrink-0 items-center gap-1 rounded-md px-2 text-left text-2xs font-medium text-muted-foreground outline-hidden hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+                  onClick={() =>
+                    setFolded((current) => {
+                      const next = new Set(current);
+                      if (!next.delete(group)) next.add(group);
+                      return next;
+                    })
+                  }
+                >
+                  <FoldIcon aria-hidden className="size-3 shrink-0" />
+                  <span className="min-w-0 flex-1 truncate">{groupLabel[group]}</span>
+                  <span className="tabular-nums">{groupRows.length}</span>
+                </button>
               ) : null}
-              <DiffStatLabel
-                additions={file.additions}
-                deletions={file.deletions}
-                layout="inline"
-                className="shrink-0 text-2xs"
-              />
-            </button>
+              {isFolded
+                ? null
+                : groupRows.map(({ file, workspacePath, status }) => {
+                    const slash = file.path.lastIndexOf("/");
+                    const name = slash === -1 ? file.path : file.path.slice(slash + 1);
+                    const directory = slash === -1 ? "" : file.path.slice(0, slash);
+                    const touched = workspacePath !== null && latestTurnPaths.has(workspacePath);
+                    return (
+                      <button
+                        key={`${file.previousPath ?? ""}\u0000${file.path}`}
+                        type="button"
+                        className="flex h-7 shrink-0 items-center gap-1.5 rounded-md px-2 text-left text-xs outline-hidden hover:bg-foreground/7 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+                        onClick={() => {
+                          // The file itself, with its changed lines marked, reads better than its diff.
+                          if (workspacePath !== null && status !== "deleted")
+                            props.onOpenFile(workspacePath);
+                          else props.onShowChanges(file.path);
+                        }}
+                        onDoubleClick={() => {
+                          if (workspacePath !== null && status !== "deleted")
+                            props.onOpenFile(workspacePath, "kept");
+                        }}
+                      >
+                        <span
+                          role="img"
+                          aria-label={statusLabel[status]}
+                          className={cn(
+                            "w-3 shrink-0 text-center font-mono text-3xs",
+                            STATUS_CLASS[status],
+                          )}
+                        >
+                          {STATUS_LETTER[status]}
+                        </span>
+                        <PierreEntryIcon pathValue={file.path} kind="file" theme={theme} />
+                        <span
+                          className={cn(
+                            "shrink-0 truncate",
+                            status === "deleted" && "line-through",
+                          )}
+                        >
+                          {name}
+                        </span>
+                        <span className="min-w-0 flex-1 truncate text-muted-foreground">
+                          {directory}
+                        </span>
+                        {touched ? (
+                          <span
+                            role="img"
+                            aria-label={gt`Changed in the latest turn`}
+                            className="size-1.5 shrink-0 rounded-full bg-info"
+                          />
+                        ) : null}
+                        <DiffStatLabel
+                          additions={file.additions}
+                          deletions={file.deletions}
+                          layout="inline"
+                          className="shrink-0 text-2xs"
+                        />
+                      </button>
+                    );
+                  })}
+            </div>
           );
         })}
         {changes.error ? (
