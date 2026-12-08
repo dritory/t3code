@@ -148,6 +148,10 @@ export interface RightPanelTabsProps {
   defaultWidth?: number;
   inlineSize?: PreviewPanelInlineSize;
   layoutControls?: ReactNode;
+  /** Code layout: the panel fills the main area and a chat column sits between it and the window's end. */
+  fill?: boolean;
+  /** The tab bar starts at the main area's leading edge, where the sidebar trigger or window controls float. */
+  atMainStart?: boolean;
   selectionScope?: string | null;
   surfaces: readonly RightPanelSurface[];
   environmentId: EnvironmentId | null;
@@ -1232,6 +1236,8 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
   const messages = useMessages();
   const focusedSurface = props.surfaces.find((surface) => surface.id === props.activeSurfaceId);
   const ownsDesktopTitleBar = isElectron && props.mode === "inline";
+  // A filling panel has the chat column after it, so the window's trailing controls are not over its tab bar.
+  const reachesTitleBarEnd = props.mode === "inline" && (!props.fill || props.maximized === true);
   const browserProfiles = useBrowserDefaults().profiles;
   const { resolvedTheme } = useTheme();
   const tabListRef = useRef<HTMLDivElement>(null);
@@ -1645,6 +1651,7 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
       }
       mode={props.mode}
       {...(props.maximized !== undefined ? { maximized: props.maximized } : {})}
+      {...(props.fill !== undefined ? { fill: props.fill } : {})}
       {...(props.open !== undefined ? { open: props.open } : {})}
       {...(props.restoreFocusOnUnmount
         ? { restoreFocusOnUnmount: props.restoreFocusOnUnmount }
@@ -1663,10 +1670,12 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
       <div
         className={cn(
           "flex h-[var(--workspace-topbar-height)] min-h-[var(--workspace-topbar-height)] shrink-0 items-center gap-1 pl-2",
-          props.mode === "inline" && !props.layoutControls ? "pr-28" : "pr-3",
+          reachesTitleBarEnd && !props.layoutControls ? "pr-28" : "pr-3",
           ownsDesktopTitleBar && "drag-region",
-          ownsDesktopTitleBar && "wco:pr-(--workspace-native-controls-inset)",
-          props.mode === "inline" && props.maximized && COLLAPSED_SIDEBAR_TITLEBAR_INSET_CLASS,
+          ownsDesktopTitleBar && reachesTitleBarEnd && "wco:pr-(--workspace-native-controls-inset)",
+          props.mode === "inline" &&
+            (props.atMainStart ?? props.maximized) &&
+            COLLAPSED_SIDEBAR_TITLEBAR_INSET_CLASS,
         )}
         data-right-panel-tabbar
       >
@@ -1869,10 +1878,10 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
           ) : null}
         </div>
         {props.layoutControls}
-        {ownsDesktopTitleBar && !props.layoutControls ? (
+        {ownsDesktopTitleBar && reachesTitleBarEnd && !props.layoutControls ? (
           <span aria-hidden className="hidden w-24 shrink-0 wco:block" />
         ) : null}
-        {ownsDesktopTitleBar ? (
+        {ownsDesktopTitleBar && reachesTitleBarEnd ? (
           <span
             aria-hidden
             className="pointer-events-none fixed top-[var(--workspace-controls-top)] right-[var(--workspace-controls-right)] h-[var(--workspace-topbar-height)] w-28 [-webkit-app-region:no-drag]"

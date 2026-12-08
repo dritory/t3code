@@ -7,7 +7,7 @@ import {
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
 import { safeErrorLogAttributes } from "@t3tools/client-runtime/errors";
-import { scopeThreadRef } from "@t3tools/client-runtime/environment";
+import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
 import {
   CHECKPOINT_DIFF_TRUNCATED_MARKER,
   type ReviewBranchCommitsResult,
@@ -1051,6 +1051,15 @@ export default function DiffPanel({
       externalRevealRef.current = key;
     }
   }, [collapseScopeKey, selectedFilePath, selectedFileRevealRequestId, revealDiffFile]);
+
+  const requestedFileReveal = useDiffPanelSessionStore((state) => state.fileReveal);
+  const panelThreadKey = panelThreadRef === null ? null : scopedThreadKey(panelThreadRef);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- shows the changed file the files column asked for, retrying as the Changes diff loads
+  useEffect(() => {
+    if (requestedFileReveal === null || requestedFileReveal.threadKey !== panelThreadKey) return;
+    if (!isGitSelection || !revealDiffFile(requestedFileReveal.path)) return;
+    useDiffPanelSessionStore.getState().clearFileReveal();
+  }, [isGitSelection, panelThreadKey, requestedFileReveal, revealDiffFile]);
 
   // A tracked repository's file is named from the thread's folder; on disk it belongs to the
   // repository's own folder, which may sit outside the thread's.

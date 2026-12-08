@@ -448,6 +448,10 @@ export function AppSidebarLayout({
   const viewportWidth = useSyncExternalStore(subscribeToViewportWidth, readViewportWidth);
   const [brandWidth, setBrandWidth] = useState(0);
   const interfaceFontSize = useClientSettings((settings) => settings.fontSizeInterface);
+  // The code layout reads files, code, conversation, threads, so the thread list takes the far edge.
+  const sidebarSide = useClientSettings((settings) =>
+    settings.threadLayout === "code" ? "right" : "left",
+  );
   const sidebarMinimumWidth = resolveThreadSidebarMinimumWidth(brandWidth, interfaceFontSize);
   const sidebarMaximumWidth = resolveThreadSidebarMaximumWidth(viewportWidth, sidebarMinimumWidth);
   const resetSidebarWidth = () => {
@@ -479,13 +483,13 @@ export function AppSidebarLayout({
         className="h-dvh! min-h-0!"
         data-panel-animations={routePanelAnimationsActive ? "true" : "false"}
         storageKey="chat_thread_sidebar_open"
+        side={sidebarSide}
         style={sidebarProviderStyle}
       >
         {showSidebar ? (
           <>
             <SidebarBrandWidthProbe isElectron={isElectron} onWidthChange={setBrandWidth} />
             <Sidebar
-              side="left"
               collapsible="offcanvas"
               data-app-sidebar=""
               {...sidebarArea}

@@ -26,6 +26,8 @@ interface PreviewPanelShellProps {
   workspaceLabel?: string;
   mode: PreviewPanelMode;
   maximized?: boolean;
+  /** Takes the width its row has left, beside a sibling that owns its own width. */
+  fill?: boolean;
   inlineSize?: PreviewPanelInlineSize;
   open?: boolean;
   /** Resolve the return target after unmount, when controls hidden by the panel are visible again. */
@@ -48,7 +50,7 @@ export function PreviewPanelShell(props: PreviewPanelShellProps) {
 
 function ResizablePreviewPanelShell(props: PreviewPanelShellProps) {
   const inlineSize = usePreviewPanelInlineSize({
-    enabled: props.mode === "inline" && !props.maximized,
+    enabled: props.mode === "inline" && !props.maximized && !props.fill,
     widthStorageKey: props.widthStorageKey,
     defaultWidth: props.defaultWidth,
   });
@@ -88,6 +90,9 @@ function PreviewPanelShellFrame(
   const restoreFocusOnUnmount = props.restoreFocusOnUnmount ?? collapsible;
   const open = props.open ?? true;
   const maximized = props.maximized ?? false;
+  // Either way the row sizes the panel, so it has no width of its own and no resize handle.
+  // A closing panel takes its collapsed width again, so the sibling gets the row back at once.
+  const fills = maximized || (props.fill === true && open);
   const hostRef = useRef<HTMLDivElement | null>(null);
   const returnedFocus = useRef(false);
   const focusOrigin = useRef<HTMLElement | null>(null);
@@ -101,22 +106,23 @@ function PreviewPanelShellFrame(
   const [widthTransition, setWidthTransition] = useState(() => ({
     open,
     width,
-    maximized,
+    fills,
     enabled: true,
   }));
   if (
     widthTransition.open !== open ||
     widthTransition.width !== width ||
-    widthTransition.maximized !== maximized
+    widthTransition.fills !== fills
   ) {
     setWidthTransition({
       open,
       width,
-      maximized,
+      fills,
       enabled: widthTransition.open !== open,
     });
   }
-  const suppressWidthTransition = collapsible && !widthTransition.enabled;
+  // A filling panel has no width to animate from: closing it would sweep the whole row.
+  const suppressWidthTransition = collapsible && (!widthTransition.enabled || props.fill === true);
   const attachHost = (host: HTMLDivElement) => {
     hostRef.current = host;
     const stopObservingRow = observeRow(host);
@@ -190,8 +196,8 @@ function PreviewPanelShellFrame(
       className={cn(
         "relative flex h-full min-h-0 min-w-0 max-w-full flex-col self-stretch bg-background",
         isInline
-          ? maximized
-            ? // Maximizing meets the sidebar border or window edge; omit the duplicate border.
+          ? fills
+            ? // Filling meets the sidebar border, a sibling's border or the window edge; omit the duplicate.
               "flex-1"
             : "shrink-0 border-l border-border"
           : "w-full",
@@ -204,7 +210,7 @@ function PreviewPanelShellFrame(
         isInline
           ? ({
               [RESIZABLE_WIDTH_PROPERTY]: `${width}px`,
-              width: maximized
+              width: fills
                 ? "100%"
                 : collapsible && !open
                   ? "0px"
@@ -216,7 +222,7 @@ function PreviewPanelShellFrame(
       data-preview-panel-mode={props.mode}
       data-preview-panel-maximized={maximized ? "true" : "false"}
     >
-      {isInline && !maximized ? <RightPanelResizeHandle handlers={handlers} /> : null}
+      {isInline && !fills ? <RightPanelResizeHandle handlers={handlers} /> : null}
       {/* Content stays pinned to the right edge, so closing uncovers the chat
           instead of sliding the tab bar under the title bar controls. The width
           is passed through explicitly because the property does not inherit. */}
@@ -224,16 +230,16 @@ function PreviewPanelShellFrame(
         className={cn(
           "h-full min-h-0 w-full",
           collapsible && "overflow-clip",
-          collapsible && !maximized && "flex justify-end [--resizable-width:inherit]",
+          collapsible && !fills && "flex justify-end [--resizable-width:inherit]",
         )}
       >
         <div
           className={cn(
             "flex h-full min-h-0 min-w-0 flex-col",
-            collapsible && !maximized && "shrink-0 [--resizable-width:inherit]",
+            collapsible && !fills && "shrink-0 [--resizable-width:inherit]",
           )}
           style={
-            collapsible && !maximized
+            collapsible && !fills
               ? { width: `calc(var(${RESIZABLE_WIDTH_PROPERTY}) - 1px)` }
               : undefined
           }

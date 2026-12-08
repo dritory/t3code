@@ -159,6 +159,8 @@ const NO_FILE_REVISION_ATOM = Atom.make(null);
 
 interface FilePreviewPanelProps {
   environmentId: EnvironmentId;
+  /** The tree has a column of its own (the code layout), so an open file shows without one. */
+  explorerElsewhere?: boolean;
   cwd: string;
   projectName: string;
   projectId?: ProjectId | undefined;
@@ -1353,6 +1355,7 @@ function FilePreviewPanelContent({
   onPendingChange,
   selectedFilePending,
   workspaceMutationId,
+  explorerElsewhere = false,
 }: FilePreviewPanelProps) {
   const handlePendingChange = useStableCallback((path: string, pending: boolean) => {
     if (pending) useRightPanelStore.getState().keepFile(threadRef, path);
@@ -1432,11 +1435,14 @@ function FilePreviewPanelContent({
   const previewPath = isFolder ? null : relativePath;
   const [explorerOpen, setExplorerOpen] = useState(initialExplorerOpen);
   const [documentActionsSlot, setDocumentActionsSlot] = useState<HTMLElement | null>(null);
-  const showExplorer = shouldShowFileExplorer({
-    relativePath: previewPath,
-    explorerOpen,
-    attachmentOpen: attachment !== undefined,
-  });
+  const ownsExplorer = !explorerElsewhere || previewPath === null;
+  const showExplorer =
+    ownsExplorer &&
+    shouldShowFileExplorer({
+      relativePath: previewPath,
+      explorerOpen,
+      attachmentOpen: attachment !== undefined,
+    });
   const [renderMarkdownPreferred, setRenderMarkdownPreferred] = useLocalStorage(
     RENDER_MARKDOWN_STORAGE_KEY,
     false,
@@ -1832,7 +1838,7 @@ function FilePreviewPanelContent({
           ) : null}
           {/* Document previews render their actions here instead of a second header row. */}
           <div ref={setDocumentActionsSlot} className="contents" />
-          {!isHostFile && previewPath !== null ? (
+          {!isHostFile && previewPath !== null && !explorerElsewhere ? (
             <FileSurfaceAction
               label={explorerOpen ? gt`Hide file explorer` : gt`Show file explorer`}
               pressed={explorerOpen}

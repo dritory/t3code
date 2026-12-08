@@ -172,6 +172,8 @@ export interface ThreadRightPanelState {
   dismissedDeviceSurfaceIds?: string[];
   maximized?: true;
   proactiveDiffTurnId?: RunId;
+  /** The code layout opens a thread's panel once; after that it stays as the user left it. */
+  codeLayoutSeeded?: true;
 }
 
 export interface ThreadPanelVisibility {
@@ -295,6 +297,8 @@ interface RightPanelStoreState {
     snapshotId: string | symbol,
   ) => void;
   show: (ref: ScopedThreadRef) => void;
+  /** Opens the panel the first time a thread is shown in the code layout, on Changes when `withDiff`. */
+  seedCodeLayout: (ref: ScopedThreadRef, withDiff: boolean) => void;
   close: (ref: ScopedThreadRef) => void;
   setMaximized: (ref: ScopedThreadRef, maximized: boolean) => void;
   toggleVisibility: (ref: ScopedThreadRef) => void;
@@ -524,7 +528,8 @@ const updateThreadStateMap = (
     next.activeSurfaceId === null &&
     next.surfaces.length === 0 &&
     !next.dismissedDeviceSurfaceIds?.length &&
-    next.proactiveDiffTurnId === undefined
+    next.proactiveDiffTurnId === undefined &&
+    next.codeLayoutSeeded !== true
   ) {
     if (!(threadKey in byThreadKey)) return byThreadKey;
     const { [threadKey]: _removed, ...rest } = byThreadKey;
@@ -918,6 +923,9 @@ export function migratePersistedRightPanelState(persistedState: unknown): {
                       }
                     : {}),
                   ...(validThreadState?.maximized === true ? { maximized: true as const } : {}),
+                  ...(validThreadState?.codeLayoutSeeded === true
+                    ? { codeLayoutSeeded: true as const }
+                    : {}),
                 },
               ];
             }),
@@ -1564,6 +1572,16 @@ export const useRightPanelStore = create<RightPanelStoreState>()(
           userAction(state, scopedThreadKey(ref), (current) =>
             current.isOpen ? current : { ...current, isOpen: true },
           ),
+        ),
+      seedCodeLayout: (ref, withDiff) =>
+        set((state) =>
+          automaticUpdate(state, scopedThreadKey(ref), (current) => {
+            if (current.codeLayoutSeeded === true) return current;
+            const opened = withDiff
+              ? upsertSurface(current, singletonSurface("diff"), current.activeSurfaceId === null)
+              : { ...current, isOpen: true };
+            return { ...opened, codeLayoutSeeded: true };
+          }),
         ),
       close: (ref) =>
         set((state) =>

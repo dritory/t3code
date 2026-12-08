@@ -89,6 +89,11 @@ export const DiffLayout = Schema.Literals(["stacked", "split"]);
 export type DiffLayout = typeof DiffLayout.Type;
 const DEFAULT_DIFF_LAYOUT: DiffLayout = "stacked";
 
+/** What a thread's main area holds: the conversation, or the code with the conversation beside it. */
+export const ThreadLayout = Schema.Literals(["chat", "code"]);
+export type ThreadLayout = typeof ThreadLayout.Type;
+const DEFAULT_THREAD_LAYOUT: ThreadLayout = "chat";
+
 export const SidebarProjectSortOrder = Schema.Literals(["updated_at", "created_at", "manual"]);
 export type SidebarProjectSortOrder = typeof SidebarProjectSortOrder.Type;
 export const DEFAULT_SIDEBAR_PROJECT_SORT_ORDER: SidebarProjectSortOrder = "updated_at";
@@ -585,6 +590,9 @@ export const ClientSettingsSchema = Schema.Struct({
   // so new sections appear and unknown ids survive a downgrade. Empty means the default order.
   threadDetailsOrder: Schema.Array(Schema.String).pipe(
     Schema.withDecodingDefault(Effect.succeed([])),
+  ),
+  threadLayout: ThreadLayout.pipe(
+    Schema.withDecodingDefault(Effect.succeed(DEFAULT_THREAD_LAYOUT)),
   ),
   // Sidebar thread row item ids per line ("top", "title", "bottom", "hidden"). Ids missing from
   // every line use the client's default line, so new items appear and unknown ids survive a downgrade.
@@ -2500,6 +2508,7 @@ export const ClientSettingsPatch = Schema.Struct({
   screenReaderAnnouncements: Schema.optionalKey(ScreenReaderAnnouncements),
   screenReaderWindowTitle: Schema.optionalKey(Schema.Boolean),
   threadDetailsUsageEnabled: Schema.optionalKey(Schema.Boolean),
+  threadLayout: Schema.optionalKey(ThreadLayout),
   threadDetailsItems: Schema.optionalKey(Schema.Record(Schema.String, Schema.Boolean)),
   threadDetailsOrder: Schema.optionalKey(Schema.Array(Schema.String)),
   sidebarRowLayout: Schema.optionalKey(Schema.Record(Schema.String, Schema.Array(Schema.String))),

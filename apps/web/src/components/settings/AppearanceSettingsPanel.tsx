@@ -8,6 +8,7 @@ import {
   type HtmlPreviewWidth,
   type EffortDisplay,
   type EnvironmentIdentificationMode,
+  type ThreadLayout,
   MAX_APPEARANCE_CONTRAST,
   MAX_GLASS_OPACITY,
   MAX_PANEL_ANIMATION_DURATION_MS,
@@ -75,6 +76,11 @@ function environmentIdentificationOptions(
     ["dev-artwork", msg("Dev artwork")],
   ];
 }
+
+const THREAD_LAYOUT_LABELS: Record<ThreadLayout, string | Msg> = {
+  chat: msg({ context: "thread layout" })`Chat`,
+  code: msg({ context: "thread layout" })`Code`,
+};
 
 const CHAT_WIDTH_LABELS: Record<ChatWidth, string | Msg> = {
   comfortable: msg("Comfortable"),
@@ -176,6 +182,38 @@ export function AppearanceSettingsPanel() {
       </SettingsSection>
 
       <SettingsSection id="appearance-interface" title={gt`Interface`}>
+        <SettingsRow
+          {...searchableSetting("thread-layout")}
+          description={gt`Chat gives a thread's window to the conversation. Code puts the files and the diff first, with the conversation beside them and the thread list on the right.`}
+          resetAction={
+            settings.threadLayout !== DEFAULT_UNIFIED_SETTINGS.threadLayout ? (
+              <SettingResetButton
+                ariaLabel={gt`Reset thread layout to default`}
+                onClick={() =>
+                  updateSettings({ threadLayout: DEFAULT_UNIFIED_SETTINGS.threadLayout })
+                }
+              />
+            ) : null
+          }
+          control={
+            <div className="w-full sm:w-40">
+              <Select
+                value={settings.threadLayout}
+                onValueChange={(value) => {
+                  if (value === "chat" || value === "code") updateSettings({ threadLayout: value });
+                }}
+              >
+                <SelectTrigger size="sm" className="w-full min-w-0" aria-label={gt`Thread layout`}>
+                  <SelectValue>{m(THREAD_LAYOUT_LABELS[settings.threadLayout])}</SelectValue>
+                </SelectTrigger>
+                <SelectPopup align="end" alignItemWithTrigger={false}>
+                  <SelectItem value="chat">{m(THREAD_LAYOUT_LABELS.chat)}</SelectItem>
+                  <SelectItem value="code">{m(THREAD_LAYOUT_LABELS.code)}</SelectItem>
+                </SelectPopup>
+              </Select>
+            </div>
+          }
+        />
         <SettingsRow
           {...searchableSetting("setting-appearance-contrast")}
           description={gt`Adjust the contrast of colors and borders across the interface.`}

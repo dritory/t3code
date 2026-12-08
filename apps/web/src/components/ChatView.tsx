@@ -148,9 +148,10 @@ import { resolveThreadReferenceCopyTarget } from "@t3tools/client-runtime/thread
 import { resolveTerminalSessionLabel } from "@t3tools/shared/terminalLabelsCopy";
 import { useAtomValue } from "@effect/atom-react";
 import {
-  type CSSProperties,
+  lazy,
   type MouseEvent as ReactMouseEvent,
   type SetStateAction,
+  Suspense,
   use,
   useEffect,
   useLayoutEffect,
@@ -209,6 +210,7 @@ import {
   selectThreadRightPanelState,
   useRightPanelStore,
 } from "../rightPanelStore";
+import { useDiffPanelSessionStore } from "../diffPanelStore";
 import { isPreviewSupportedInRuntime, useThreadPreviewState } from "../previewStateStore";
 import { previewRuntimeTabId } from "../browser/previewRuntimeTabId";
 import { ThreadPreviewMiniPlayerHost } from "./preview/ThreadPreviewMiniPlayerHost";
@@ -432,6 +434,8 @@ import { observeResize } from "~/lib/observeResize";
 import { ThreadVisitWatermark } from "./chat/ThreadVisitWatermark";
 import { ChatTerminalDrawers } from "./chat/ChatTerminalDrawers";
 import { RightPanelTerminalReconciler } from "./PersistentThreadTerminals";
+import { ChatColumn } from "./chat/ChatColumn";
+import { CODE_RAIL_DEFAULT_WIDTH } from "./code/codeLayout";
 import { ChatRightPanel } from "./chat/ChatRightPanel";
 import type { RightPanelTabsHandle } from "./RightPanelTabs";
 import { useDraftEnvironmentRouting } from "./chat/useDraftEnvironmentRouting";
@@ -473,6 +477,9 @@ const EMPTY_AUTO_UPDATE_ENVIRONMENTS: ReadonlyArray<EnvironmentPresentation> = [
 const EMPTY_COMPOSER_BANNER_ITEMS: ReadonlyArray<ComposerBannerStackItem> = [];
 
 const EMPTY_PENDING_FILE_SURFACE_IDS: ReadonlySet<string> = new Set();
+const NO_TURN_FILES: ReadonlyArray<{ readonly path: string }> = [];
+// Only the code layout shows the files column, so the tree library stays out of the chat's chunk.
+const CodeRail = lazy(() => import("./code/CodeRail"));
 
 type ChatViewProps =
   | {
@@ -1321,7 +1328,6 @@ export default function ChatView(props: ChatViewProps) {
   // An embedded side chat has no panel; a stale maximized flag would hide its own column.
   const rightPanelMaximized =
     !embedded && canMaximizeRightPanel && rightPanelState.maximized === true;
-  const inlineRightPanelOwnsTitleBar = rightPanelOpen && !shouldUsePlanSidebarSheet;
   const [threadPanelPopoverHandle] = useState(PopoverCreateHandle);
   const [chatCanvasStore] = useState(createChatCanvasStore);
 
@@ -2060,6 +2066,19 @@ export default function ChatView(props: ChatViewProps) {
     isGitRepo ||
     (activeProject?.trackedFolders?.length ?? 0) > 0 ||
     turnDiffSummaries.some((summary) => summary.repositories !== undefined);
+  // The code layout needs room for three columns and a project to show; a narrow window keeps the sheet.
+  const threadLayout = useClientSettings((settings) => settings.threadLayout);
+  const codeLayout =
+    threadLayout === "code" && !embedded && !prefersPlanSidebarSheet && activeProject !== null;
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the code layout opens each thread's panel once, in the persisted panel store, before that thread first paints
+  useLayoutEffect(() => {
+    if (codeLayout && activeThreadRef !== null) {
+      useRightPanelStore.getState().seedCodeLayout(activeThreadRef, diffAvailable);
+    }
+  }, [activeThreadRef, codeLayout, diffAvailable]);
+  const chatDocked = codeLayout && rightPanelOpen && !rightPanelMaximized;
+  // A docked conversation sits at the window's end, so its header keeps the title bar's end.
+  const inlineRightPanelOwnsTitleBar = rightPanelOpen && !shouldUsePlanSidebarSheet && !chatDocked;
   // Provider-native subagents cannot take messages; approvals and questions go to the top-level parent.
   const showProviderSubagentBar = isProviderSubagent;
   const composerMounted = !showProviderSubagentBar;
@@ -2750,6 +2769,20 @@ export default function ChatView(props: ChatViewProps) {
     gitCwd,
     activeProjectCwd,
     onDiffPanelOpen,
+  });
+  const refreshVcsStatus = useAtomCommand(vcsEnvironment.refreshStatus, { reportFailure: false });
+  const handleFileSaveStateStable = useStableCallback((relativePath: string, pending: boolean) => {
+    handleFilePendingChangeStable(relativePath, pending);
+    // A saved hand edit changes the checkout without a turn, so nothing else tells the Changes list.
+    if (!pending && codeLayout && gitStatusCwd !== null) {
+      void refreshVcsStatus({ environmentId, input: { cwd: gitStatusCwd, omitResult: true } });
+    }
+  });
+  const showChangesStable = useStableCallback((path: string | null) => {
+    addDiffSurfaceStable();
+    if (path !== null && activeThreadRef !== null) {
+      useDiffPanelSessionStore.getState().requestFileReveal(activeThreadRef, path);
+    }
   });
   const pullRequestSurfaceAvailable = supportsPullRequests && pullRequestPanelTarget !== null;
   const {
@@ -3776,11 +3809,12 @@ export default function ChatView(props: ChatViewProps) {
         projectId: activeProject?.id,
         projectName: activeProject?.title ?? null,
         workspaceRoot: activeWorkspaceRoot,
+        explorerElsewhere: codeLayout,
         availableEditors,
         pendingSurfaceIds: pendingFileSurfaceIds,
         onOpenFile: openFileSurfaceStable,
         onAttachFile: canAttachPreviewFile ? onAttachPreviewFile : undefined,
-        onPendingChange: handleFilePendingChangeStable,
+        onPendingChange: handleFileSaveStateStable,
       }}
     />
   ) : null;
@@ -3837,6 +3871,39 @@ export default function ChatView(props: ChatViewProps) {
   } = activeThread;
   const detailsTaskList = embedded ? null : findLatestTaskList(serverProjection);
 
+  const codeRail =
+    codeLayout && rightPanelOpen && activeThreadRef !== null && activeWorkspaceRoot ? (
+      <Suspense
+        fallback={
+          <div
+            className="shrink-0 border-r border-border"
+            style={{ width: CODE_RAIL_DEFAULT_WIDTH }}
+          />
+        }
+      >
+        <CodeRail
+          environmentId={activeThreadRef.environmentId}
+          threadRef={activeThreadRef}
+          cwd={activeWorkspaceRoot}
+          projectName={activeProject?.title ?? ""}
+          workspaceMutationId={workspaceMutationId}
+          workspaceRevision={workspaceRevision.revision}
+          latestTurnFiles={turnDiffSummaries.at(-1)?.files ?? NO_TURN_FILES}
+          activeFilePath={
+            activeRightPanelSurface?.kind === "file" &&
+            activeRightPanelSurface.attachment === undefined
+              ? activeRightPanelSurface.relativePath
+              : null
+          }
+          activeFileRevealId={
+            activeRightPanelSurface?.kind === "file" ? activeRightPanelSurface.revealRequestId : 0
+          }
+          changesActive={activeRightPanelKind === "diff"}
+          onOpenFile={openFileSurfaceStable}
+          onShowChanges={showChangesStable}
+        />
+      </Suspense>
+    ) : null;
   const content = (
     <div
       ref={setWorkspaceLayoutElement}
@@ -3846,19 +3913,13 @@ export default function ChatView(props: ChatViewProps) {
         <DeviceSetupDialogHost threadKey={activeThreadKey} threadRef={activeThreadRef} />
       )}
       {rightPanelControlsAtRoot && !embedded ? panelLayoutControls : null}
-      <div
-        className={cn(
-          "flex min-h-0 min-w-0 flex-col overflow-x-hidden",
-          rightPanelMaximized ? "w-0 flex-none" : "flex-1",
-        )}
-        data-chat-column-maximized-away={rightPanelMaximized ? "true" : "false"}
-        data-chat-column
-        style={
-          {
-            "--chat-header-height": embedded ? "0px" : "var(--workspace-topbar-height)",
-          } as CSSProperties
-        }
-        inert={rightPanelMaximized}
+      {codeRail}
+      <ChatColumn
+        docked={chatDocked}
+        maximizedAway={rightPanelMaximized}
+        headerHeight={embedded ? "0px" : "var(--workspace-topbar-height)"}
+        row={workspaceLayoutElement}
+        reservedWidth={codeRail === null ? 0 : CODE_RAIL_DEFAULT_WIDTH}
         onMouseUp={preventMiddleClickPasteOutsideEditable}
       >
         {embedded ? null : (
@@ -3875,7 +3936,7 @@ export default function ChatView(props: ChatViewProps) {
                       "wco:pr-(--workspace-native-controls-inset)",
                   )
                 : "flex h-[var(--workspace-topbar-height)] min-h-[var(--workspace-topbar-height)] shrink-0 items-center pl-(--workspace-gutter-start) pr-(--workspace-gutter-end)",
-              COLLAPSED_SIDEBAR_TITLEBAR_INSET_CLASS,
+              !chatDocked && COLLAPSED_SIDEBAR_TITLEBAR_INSET_CLASS,
             )}
           >
             {isElectron && rightPanelControlsAtRoot ? (
@@ -3900,6 +3961,7 @@ export default function ChatView(props: ChatViewProps) {
               parentThreadLink={headerParentThreadLink}
               onOpenThread={onOpenRelatedThreadStable}
               rightPanelOpen={inlineRightPanelOwnsTitleBar}
+              docked={chatDocked}
               onNewThreadInProject={handleNewThreadInActiveProjectStable}
               {...(activeDraftLogicalProjectKey
                 ? { onOpenProjectSettings: handleOpenDraftProjectSettingsStable }
@@ -4552,12 +4614,14 @@ export default function ChatView(props: ChatViewProps) {
         {activeThreadRef && !embedded ? (
           <RightPanelTerminalReconciler threadRef={activeThreadRef} />
         ) : null}
-      </div>
+      </ChatColumn>
 
       {rightPanelPresent && activeThreadRef && !embedded ? (
         <ChatRightPanel
           ref={rightPanelTabsRef}
           sheet={shouldUsePlanSidebarSheet}
+          fill={codeLayout}
+          {...(codeLayout ? { atMainStart: codeRail === null } : {})}
           workspaceLayoutElement={workspaceLayoutElement}
           widthStorageKey={`t3code:preview-panel-width:${activeThreadKey}`}
           sheetAnimationDurationMs={panelAnimationsActive ? panelAnimationDurationMs : 0}

@@ -70,6 +70,7 @@ interface RightPanelFileProps {
   readonly projectId?: ProjectId | undefined;
   readonly projectName: string | null;
   readonly workspaceRoot: string | undefined;
+  readonly explorerElsewhere: boolean;
   readonly availableEditors: ReadonlyArray<EditorId>;
   readonly pendingSurfaceIds: ReadonlySet<string>;
   readonly onOpenFile: (relativePath: string, tabMode?: FileTabMode) => void;
@@ -303,6 +304,7 @@ export function RightPanelSurfaceContent(props: {
               attachment ? `attachment:${attachment.id}` : files.workspaceRoot
             }`}
             environmentId={props.environmentId}
+            explorerElsewhere={files.explorerElsewhere}
             cwd={files.workspaceRoot ?? ""}
             projectName={files.projectName ?? ""}
             projectId={files.projectId}

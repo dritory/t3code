@@ -256,6 +256,10 @@ interface DiffPanelSessionStoreState {
   // Null follows the diffIgnoreWhitespace setting until the panel toggle is used.
   ignoreWhitespace: boolean | null;
   setIgnoreWhitespace: (ignoreWhitespace: boolean) => void;
+  /** A changed file a thread's Changes diff was asked to show, from outside the panel; null once shown. */
+  fileReveal: { threadKey: string; path: string } | null;
+  requestFileReveal: (ref: ScopedThreadRef, path: string) => void;
+  clearFileReveal: () => void;
 }
 
 // Session-only so folds and the whitespace toggle survive right-panel switches without
@@ -283,6 +287,9 @@ export const useDiffPanelSessionStore = create<DiffPanelSessionStoreState>()((se
     }),
   ignoreWhitespace: null,
   setIgnoreWhitespace: (ignoreWhitespace) => set({ ignoreWhitespace }),
+  fileReveal: null,
+  requestFileReveal: (ref, path) => set({ fileReveal: { threadKey: scopedThreadKey(ref), path } }),
+  clearFileReveal: () => set({ fileReveal: null }),
 }));
 
 export function selectThreadDiffPanelSelection(

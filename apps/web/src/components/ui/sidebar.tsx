@@ -2,7 +2,12 @@ import { mergeProps } from "@base-ui/react/merge-props";
 import { useRender } from "@base-ui/react/use-render";
 import { cva, type VariantProps } from "class-variance-authority";
 import { T, useGT } from "gt-react";
-import { PanelLeftCloseIcon, PanelLeftIcon } from "lucide-react";
+import {
+  PanelLeftCloseIcon,
+  PanelLeftIcon,
+  PanelRightCloseIcon,
+  PanelRightIcon,
+} from "lucide-react";
 import * as React from "react";
 import { cn } from "~/lib/utils";
 import { Button } from "~/components/ui/button";
@@ -37,6 +42,8 @@ const SIDEBAR_COLLAPSE_DRAG_RATIO = 0.75;
 
 type SidebarContextProps = {
   state: ResponsiveSidebarState;
+  /** The edge the sidebar is on now; a mobile sheet is always on the left. */
+  side: "left" | "right";
   open: boolean;
   setOpen: (open: boolean) => void;
   openMobile: boolean;
@@ -206,6 +213,7 @@ function createSidebarOpenStore(defaultOpen: boolean, storageKey: string | undef
 function SidebarProvider({
   defaultOpen = true,
   storageKey,
+  side: requestedSide = "left",
   className,
   style,
   children,
@@ -213,8 +221,12 @@ function SidebarProvider({
 }: React.ComponentProps<"div"> & {
   defaultOpen?: boolean;
   storageKey?: string;
+  /** Which edge of the window the sidebar takes. */
+  side?: "left" | "right";
 }) {
   const isMobile = useMediaQuery(SIDEBAR_MOBILE_QUERY);
+  // The mobile sheet stays where a thumb expects it; only the docked sidebar changes edge.
+  const side = isMobile ? "left" : requestedSide;
   const [store] = React.useState(() => createSidebarOpenStore(defaultOpen, storageKey));
   const { open, openMobile } = React.useSyncExternalStore(
     store.subscribe,
@@ -241,6 +253,7 @@ function SidebarProvider({
     setOpen: store.setOpen,
     setOpenMobile: store.setOpenMobile,
     state,
+    side,
     toggleSidebar: store.toggle,
     onCollapse: store.onCollapse,
   };
@@ -252,6 +265,7 @@ function SidebarProvider({
         <div
           className={cn("group/sidebar-wrapper flex min-h-svh w-full", className)}
           data-sidebar-state={state}
+          data-sidebar-side={side}
           data-slot="sidebar-wrapper"
           style={
             {
@@ -296,7 +310,6 @@ function resolveSidebarResizable({
 }
 
 function Sidebar({
-  side = "left",
   variant = "sidebar",
   collapsible = "offcanvas",
   resizable = false,
@@ -304,12 +317,11 @@ function Sidebar({
   children,
   ...props
 }: React.ComponentProps<"div"> & {
-  side?: "left" | "right";
   variant?: "sidebar" | "floating" | "inset";
   collapsible?: "offcanvas" | "icon" | "none";
   resizable?: boolean | SidebarResizableOptions;
 }) {
-  const { isMobile, state, openMobile, setOpenMobile, setMobileSheetMounted } = useSidebar();
+  const { isMobile, state, side, openMobile, setOpenMobile, setMobileSheetMounted } = useSidebar();
   const gt = useGT();
   // Not usePanelAnimationSettings: its navigation suppression would snap the sheet shut mid-exit when an item navigates.
   const panelAnimationDurationMs = useClientSettings(
@@ -392,7 +404,8 @@ function Sidebar({
   return (
     <SidebarInstanceContext value={instanceContextValue}>
       <div
-        className="group peer hidden text-sidebar-foreground md:block"
+        // A right-hand sidebar still comes first in the DOM, so the inset's peer selectors keep matching.
+        className="group peer hidden text-sidebar-foreground data-[side=right]:order-last md:block"
         data-collapsible={state === "collapsed" ? collapsible : ""}
         data-collapsible-mode={collapsible}
         inert={offcanvasCollapsed}
@@ -445,8 +458,10 @@ function Sidebar({
 }
 
 function SidebarTrigger({ className, onClick, ...props }: React.ComponentProps<typeof Button>) {
-  const { toggleSidebar } = useSidebar();
+  const { toggleSidebar, side } = useSidebar();
   const isOpen = useSidebarVisibility();
+  const OpenIcon = side === "right" ? PanelRightIcon : PanelLeftIcon;
+  const CloseIcon = side === "right" ? PanelRightCloseIcon : PanelLeftCloseIcon;
 
   return (
     <Button
@@ -465,7 +480,7 @@ function SidebarTrigger({ className, onClick, ...props }: React.ComponentProps<t
       variant="ghost"
       {...props}
     >
-      {isOpen ? <PanelLeftCloseIcon className="size-4" /> : <PanelLeftIcon className="size-4" />}
+      {isOpen ? <CloseIcon className="size-4" /> : <OpenIcon className="size-4" />}
       <span className="sr-only">
         <T>Toggle Sidebar</T>
       </span>

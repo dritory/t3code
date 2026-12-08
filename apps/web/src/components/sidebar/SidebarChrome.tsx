@@ -66,6 +66,8 @@ export const SidebarChromeHeader = memo(function SidebarChromeHeader({
     <div
       className={cn(
         "relative flex h-[var(--workspace-topbar-height)] shrink-0 flex-row items-center gap-2 pr-3",
+        // On the right, the list's header is the one under the native window controls.
+        "[[data-sidebar-side=right]_&]:wco:pr-(--workspace-native-controls-inset)",
         isElectron && "drag-region",
       )}
     >

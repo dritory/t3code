@@ -257,6 +257,8 @@ export function WorkspaceTitlebarControls(props: {
       ref={controlsRef}
       className={cn(
         "pointer-events-none fixed top-[var(--workspace-controls-top)] right-[var(--workspace-controls-right)] z-50 mr-px flex h-[var(--workspace-topbar-height)] items-center gap-1 [-webkit-app-region:no-drag]",
+        // Beside a right-hand thread list the controls end at the list, and follow it open and shut.
+        "[[data-sidebar-side=right][data-panel-animations=true]_&]:motion-safe:transition-[right] [[data-sidebar-side=right][data-panel-animations=true]_&]:motion-safe:duration-(--panel-animation-duration) [[data-sidebar-side=right][data-panel-animations=true]_&]:motion-safe:ease-out",
         mobileSidebarSheetMounted && "hidden",
       )}
       data-workspace-titlebar-controls

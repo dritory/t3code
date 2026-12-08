@@ -377,6 +377,14 @@ const SETTINGS_SEARCH_ITEMS = [
     targetId: "appearance",
   },
   {
+    id: "thread-layout",
+    title: msg("Thread layout"),
+    to: "/settings/appearance",
+    searchTerms: [
+      msg("code editor files tree diff changes repository ide conversation chat beside columns"),
+    ],
+  },
+  {
     // Prefixed because the slider control already owns the `appearance-contrast` id.
     id: "setting-appearance-contrast",
     title: msg("Contrast"),

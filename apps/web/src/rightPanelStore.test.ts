@@ -58,6 +58,24 @@ describe("rightPanelStore", () => {
     );
   });
 
+  it("opens a thread's panel for the code layout once, across a close and a reload", async () => {
+    const store = useRightPanelStore.getState();
+    const state = () =>
+      selectThreadRightPanelState(useRightPanelStore.getState().byThreadKey, refA);
+
+    store.seedCodeLayout(refA, true);
+    expect(state().isOpen).toBe(true);
+    expect(selectActiveRightPanel(useRightPanelStore.getState().byThreadKey, refA)).toBe("diff");
+
+    // Closing its only tab leaves nothing but the seed to remember the thread by.
+    store.closeSurface(refA, "diff");
+    expect(state().isOpen).toBe(false);
+    await reloadRightPanelStore();
+    useRightPanelStore.getState().seedCodeLayout(refA, true);
+    expect(state().isOpen).toBe(false);
+    expect(state().surfaces).toEqual([]);
+  });
+
   it("records single and bulk tab closes, newest first", () => {
     const store = useRightPanelStore.getState();
     const pr = pullRequestSurface({

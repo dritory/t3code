@@ -2,6 +2,14 @@
 
 Inspect changes, browse or edit workspace files, and send line-specific feedback directly to your agent without leaving the thread.
 
+## Code layout
+
+Set **Settings → Appearance → Thread layout** to **Code** (web and desktop, saved per device), or run **Switch to code layout** in the command palette, to put the code first. Every thread then opens with a files column (the branch's changed files above the repository tree), the diff or an open file in the middle, the conversation beside it, and the thread list on the right.
+
+- Click a changed file to jump to it in the diff. Double-click it, or pick a file in the tree, to open it for editing.
+- The right panel toggle hides the code for one thread and gives the window back to the conversation; the thread remembers it.
+- A window too narrow for the columns keeps the chat layout.
+
 ## Diff pane
 
 Open the Diff pane in the right panel (web and desktop) and choose a source from the source picker:
