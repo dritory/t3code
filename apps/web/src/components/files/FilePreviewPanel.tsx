@@ -44,6 +44,8 @@ import {
 import { EditProvider, File, Virtualizer } from "@pierre/diffs/react";
 import { DiffWorkerPoolProvider } from "../DiffWorkerPoolProvider";
 import { useEditableAfterHighlight } from "./useEditableAfterHighlight";
+import { fileSaveScopeProps } from "./fileSaveScope";
+import { useFileSaveShortcut } from "./useFileSaveShortcut";
 import { useFilesystemReadAccess } from "~/state/filesystem";
 import {
   isAtomCommandInterrupted,
@@ -983,6 +985,7 @@ function EditableFileSurface({
   const selectionFrameRef = useRef<number | null>(null);
   const saveTarget = { environmentId, cwd, relativePath };
   useFileSaveSession(saveTarget, onPendingChange);
+  useFileSaveShortcut();
   // Retain file identity for echoed editor changes; only external changes replace the editor's draft.
   const [externalFile, setExternalFile] = useState(() =>
     editableFileContents(environmentId, cwd, relativePath, contents),
@@ -1193,7 +1196,7 @@ function EditableFileSurface({
   return (
     <EditProvider createEditor={createFileEditor}>
       <FileSaveConflictBanner target={saveTarget} onLoad={showFileOnDisk} />
-      <div ref={surfaceRef} className="flex min-h-0 flex-1">
+      <div ref={surfaceRef} className="flex min-h-0 flex-1" {...fileSaveScopeProps}>
         <Virtualizer
           className="file-preview-virtualizer min-h-0 flex-1 overflow-auto"
           config={{

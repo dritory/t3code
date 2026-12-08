@@ -9,6 +9,7 @@ import {
 import { safeErrorLogAttributes } from "@t3tools/client-runtime/errors";
 import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
 import {
+  AuthFilesystemWriteScope,
   CHECKPOINT_DIFF_TRUNCATED_MARKER,
   type ReviewBranchCommitsResult,
   type ScopedThreadRef,
@@ -33,6 +34,7 @@ import { memo, type MouseEvent, useContext, useEffect, useRef, useState } from "
 import { useCodeViewFileReveal } from "./diffs/useCodeViewFileReveal";
 import { useCodeViewScrollRestore } from "./diffs/useCodeViewScrollRestore";
 import { useFilesystemReadAccess } from "~/state/filesystem";
+import { useEnvironmentScope } from "~/state/session";
 import { useOpenInPreferredEditor } from "../editorPreferences";
 import { useFileContextMenuHandler } from "../fileContextMenu";
 import { type DraftId, useComposerDraftStore } from "../composerDraftStore";
@@ -321,6 +323,10 @@ export default function DiffPanel({
     (draftThread ? scopeThreadRef(draftThread.environmentId, draftThread.threadId) : null);
   const fileAccess = useFilesystemReadAccess(activeThread?.environmentId ?? null, messages);
   const { canReadFiles } = fileAccess;
+  const canWriteFiles = useEnvironmentScope(
+    activeThread?.environmentId ?? null,
+    AuthFilesystemWriteScope,
+  );
   const activeProjectId = activeThread?.projectId ?? null;
   const activeProject = useProject(
     activeThread && activeProjectId
@@ -1175,6 +1181,37 @@ export default function DiffPanel({
       },
     });
   };
+  // Only uncommitted and branch changes end at the working tree, the one version that can be
+  // written. A file saves through the file editor's session, named as its file tab would be.
+  const canEditDiff =
+    canWriteFiles &&
+    isGitSelection &&
+    selectedCommitSha === null &&
+    currentLoadDiffFiles !== undefined;
+  const diffEditTarget = (fileDiff: FileDiffMetadata) => {
+    const filePath = resolveFileDiffPath(fileDiff);
+    const repositoryFile = repositoryFileTarget(filePath);
+    if (
+      !activeThread ||
+      !activeCwd ||
+      fileDiff.type === "deleted" ||
+      // Git sends no hunks for a binary file, and a cut-off patch is not the whole change.
+      fileDiff.hunks.length === 0 ||
+      fileStates.get(filePath)?.truncated ||
+      repositoryFile?.threadPath === null
+    ) {
+      return null;
+    }
+    const relativePath = resolveDiffPathForWorkspace({
+      filePath:
+        repositoryFile === null ? filePath : (repositoryFile.threadPath ?? repositoryFile.path),
+      workspaceRoot: activeCwd,
+      repositoryRoot: repositoryFile ? undefined : diffPathRepositoryRoot,
+    });
+    return relativePath === null
+      ? null
+      : { environmentId: activeThread.environmentId, cwd: activeCwd, relativePath };
+  };
   const toggleDiffFileCollapsed = useStableCallback((fileKey: string) => {
     const file = renderableFileEntries.find((file) => file.fileKey === fileKey);
     if (lazySource && file) requestFile(resolveFileDiffPath(file.fileDiff));
@@ -2018,6 +2055,9 @@ export default function DiffPanel({
                     onFileCollapsedChange={setDiffFileCollapsed}
                     imagePreviewPath={imagePreviewPath}
                     renderImagePreview={renderImagePreview}
+                    {...(canEditDiff
+                      ? { editTarget: diffEditTarget, onFileSaved: refreshPreviewQuery }
+                      : {})}
                     renderHeaderPrefix={(fileDiff, fileKey, collapsed) => {
                       return (
                         <DiffFileCollapseToggle

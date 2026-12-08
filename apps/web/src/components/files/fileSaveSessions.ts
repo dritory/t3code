@@ -203,6 +203,10 @@ export function createFileSaveSessions(deps: FileSaveSessionDeps) {
       if (choice === "keep") coordinator?.flush();
       else coordinator?.discard();
     },
+    /** Writes every open file's pending edit now instead of after its debounce. */
+    flush(): void {
+      for (const session of sessions.values()) session.coordinator.flush();
+    },
   };
 }
 
@@ -284,4 +288,8 @@ export function resolveFileSaveConflict(
   choice: ProjectFileConflictChoice,
 ): void {
   fileSaveSessions.resolveConflict(target, choice);
+}
+
+export function flushFileSaveSessions(): void {
+  fileSaveSessions.flush();
 }

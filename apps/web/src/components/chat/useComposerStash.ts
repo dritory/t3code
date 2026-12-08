@@ -78,6 +78,7 @@ import {
 import { BackgroundThreadContext, HiddenThreadContext } from "./backgroundThread";
 import { isInsideRestingComposerControlScope } from "./composerEventScope";
 import { isEditableFocused } from "../../lib/editableFocus";
+import { isFileSaveKeyDown } from "../files/fileSaveScope";
 import { isSideChatCommandTarget, isSideChatShortcutTarget } from "./useChatShortcuts";
 import { useStableCallback } from "../../hooks/useStableCallback";
 
@@ -921,7 +922,9 @@ export function useComposerStash(input: {
         capture: true,
         context: readShortcutContext,
         // A side chat's composer claims the keys pressed in its pane or its popups; the main one takes the rest.
-        when: (event) => isSideChatShortcutTarget(event.target) === embedded,
+        // In a file's editor the same keys save the file.
+        when: (event) =>
+          isSideChatShortcutTarget(event.target) === embedded && !isFileSaveKeyDown(event),
       },
     );
   }, [embedded, hiddenThread, handleStashShortcut, readShortcutContext]);

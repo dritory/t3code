@@ -6,11 +6,12 @@ import type {
   FileDiffMetadata,
   SelectedLineRange,
 } from "@pierre/diffs";
-import type { CodeViewHandle, CodeViewProps } from "@pierre/diffs/react";
+import { EditProvider, type CodeViewHandle, type CodeViewProps } from "@pierre/diffs/react";
 import type { EnvironmentId, ProjectId, ScopedThreadRef } from "@t3tools/contracts";
-import { useState, type ReactNode, type Ref } from "react";
+import { useRef, useState, type ReactNode } from "react";
 
 import { type DraftId, useComposerDraftStore } from "~/composerDraftStore";
+import { useStableCallback } from "~/hooks/useStableCallback";
 import { fnv1a32, resolveFileDiffPath, resolveFileDiffPreviousPath } from "~/lib/diffRendering";
 import {
   buildDiffReviewComment,
@@ -19,8 +20,12 @@ import {
 } from "~/reviewCommentContext";
 
 import { nextFileCommentId } from "../files/fileCommentAnnotations";
+import { fileSaveScopeProps } from "../files/fileSaveScope";
+import type { FileSaveTarget } from "../files/fileSaveSessions";
+import { useFileSaveShortcut } from "../files/useFileSaveShortcut";
 import { DiffCommentAnnotation } from "./DiffCommentAnnotation";
 import { StyledDiffCodeView, type StyledDiffCodeViewOptions } from "./StyledDiffCodeView";
+import { createDiffEditor, useDiffEditSession, type DiffViewFile } from "./useDiffEditSession";
 
 interface DiffCommentAnnotationEntry {
   id: string;
@@ -76,19 +81,13 @@ interface AnnotatableCodeViewProps {
   environmentId?: EnvironmentId | undefined;
   projectId?: ProjectId | null | undefined;
   codeViewKey: string;
-  files: ReadonlyArray<{
-    fileDiff: FileDiffMetadata;
-    filePath: string;
-    fileKey: string;
-    fileVersion: number;
-    collapsed: boolean;
-  }>;
+  files: ReadonlyArray<DiffViewFile>;
   pendingFiles: ReadonlyArray<FileDiffMetadata>;
   sectionId: string;
   sectionTitle: string;
   composerDraftTarget: ScopedThreadRef | DraftId;
   options: StyledDiffCodeViewOptions<DiffCommentAnnotationGroup>;
-  viewerRef?: Ref<AnnotatableCodeViewHandle>;
+  viewerRef?: (handle: AnnotatableCodeViewHandle | null) => void;
   onScroll?: CodeViewProps<DiffCommentAnnotationGroup, undefined>["onScroll"];
   className?: string;
   renderCodeViewFooter?: () => ReactNode;
@@ -104,6 +103,13 @@ interface AnnotatableCodeViewProps {
   /** Git sends no patch for an image, so its row can show the file at this path instead. */
   imagePreviewPath?: (fileDiff: FileDiffMetadata) => string | null;
   renderImagePreview?: (path: string) => ReactNode;
+  /**
+   * Where typing in a file's new side saves to. Without it, or for a file it answers with
+   * null, the diff is read-only.
+   */
+  editTarget?: (fileDiff: FileDiffMetadata) => FileSaveTarget | null;
+  /** An edited file was saved, so `files` is behind the working tree. */
+  onFileSaved?: () => void;
 }
 
 interface DiffSelectionContext {
@@ -114,7 +120,7 @@ export function AnnotatableCodeView({
   environmentId,
   projectId,
   codeViewKey,
-  files,
+  files: sourceFiles,
   pendingFiles,
   sectionId,
   sectionTitle,
@@ -131,6 +137,8 @@ export function AnnotatableCodeView({
   onFileCollapsedChange,
   imagePreviewPath,
   renderImagePreview,
+  editTarget,
+  onFileSaved,
 }: AnnotatableCodeViewProps) {
   const addReviewComment = useComposerDraftStore((store) => store.addReviewComment);
   const removeReviewComment = useComposerDraftStore((store) => store.removeReviewComment);
@@ -148,6 +156,19 @@ export function AnnotatableCodeView({
     annotation: DiffCommentLineAnnotation;
   } | null>(null);
   const [draftText, setDraftText] = useState("");
+  const handleRef = useRef<AnnotatableCodeViewHandle | null>(null);
+  const attachViewer = useStableCallback((handle: AnnotatableCodeViewHandle | null) => {
+    handleRef.current = handle;
+    viewerRef?.(handle);
+  });
+  const editing = useDiffEditSession<DiffCommentAnnotationGroup>({
+    files: sourceFiles,
+    editTarget,
+    viewer: useStableCallback(() => handleRef.current),
+    onSaved: onFileSaved,
+  });
+  useFileSaveShortcut();
+  const { files } = editing;
 
   const filesByKey = new Map(files.map((file) => [file.fileKey, file]));
   if (
@@ -198,8 +219,9 @@ export function AnnotatableCodeView({
         fileDiff,
         annotations,
         collapsed,
+        ...(editing.editingKey === fileKey ? { edit: true } : {}),
         version: fnv1a32(
-          `${fileVersion}:${collapsed ? "1" : "0"}:${imagePath ?? ""}:${annotations
+          `${fileVersion}:${collapsed ? "1" : "0"}:${editing.editingKey === fileKey ? "1" : "0"}:${imagePath ?? ""}:${annotations
             .flatMap((annotation) =>
               annotation.metadata.entries.map(
                 (entry) => `${entry.id}:${entry.rangeLabel}:${entry.text}`,
@@ -240,18 +262,19 @@ export function AnnotatableCodeView({
     setDraftText("");
   };
 
-  const beginComment = (range: SelectedLineRange | null, context: DiffSelectionContext) => {
-    if (!range) return;
-    const item = context.item;
-    if (item.type !== "diff") return;
+  const beginCommentOn = (
+    fileKey: string,
+    fileDiff: FileDiffMetadata,
+    range: SelectedLineRange,
+  ) => {
     const id = nextFileCommentId();
-    const filePath = resolveFileDiffPath(item.fileDiff);
+    const filePath = resolveFileDiffPath(fileDiff);
     const comment = buildDiffReviewComment({
       id,
       sectionId,
       sectionTitle,
       filePath,
-      fileDiff: item.fileDiff,
+      fileDiff,
       range,
       text: "",
     });
@@ -259,9 +282,9 @@ export function AnnotatableCodeView({
     const selection = comment.selection ?? range;
     setDraftText("");
     setDraft({
-      fileKey: item.id,
+      fileKey,
       filePath,
-      previousFilePath: resolveFileDiffPreviousPath(item.fileDiff),
+      previousFilePath: resolveFileDiffPreviousPath(fileDiff),
       annotation: {
         side: annotationSide(selection),
         lineNumber: selection.end,
@@ -273,72 +296,92 @@ export function AnnotatableCodeView({
       },
     });
   };
+  const beginComment = (range: SelectedLineRange | null, context: DiffSelectionContext) => {
+    const item = context.item;
+    if (!range || item.type !== "diff") return;
+    // A comment quotes the lines it is on, so one on a file being typed in waits for the diff
+    // that editing leaves behind.
+    if (editing.endThen(item.id, (fileDiff) => beginCommentOn(item.id, fileDiff, range))) return;
+    beginCommentOn(item.id, item.fileDiff, range);
+  };
 
   return (
-    <StyledDiffCodeView<DiffCommentAnnotationGroup>
-      key={codeViewKey}
-      {...(viewerRef ? { viewerRef } : {})}
-      {...(onScroll ? { onScroll } : {})}
-      {...(className ? { className } : {})}
-      {...(unsafeCSSExtra ? { unsafeCSSExtra } : {})}
-      {...(renderHeaderMetadata
-        ? {
-            renderHeaderMetadata: (item: CodeViewItem<DiffCommentAnnotationGroup>) =>
-              item.type === "diff" ? renderHeaderMetadata(item.fileDiff) : null,
+    <EditProvider createEditor={createDiffEditor}>
+      <div
+        className="contents"
+        onClick={editing.onClick}
+        {...(editTarget ? fileSaveScopeProps : {})}
+      >
+        {editing.lease}
+        <StyledDiffCodeView<DiffCommentAnnotationGroup>
+          key={codeViewKey}
+          viewerRef={attachViewer}
+          {...editing.viewProps}
+          {...(onScroll ? { onScroll } : {})}
+          {...(className ? { className } : {})}
+          {...(unsafeCSSExtra ? { unsafeCSSExtra } : {})}
+          {...(renderHeaderMetadata
+            ? {
+                renderHeaderMetadata: (item: CodeViewItem<DiffCommentAnnotationGroup>) =>
+                  item.type === "diff" ? renderHeaderMetadata(item.fileDiff) : null,
+              }
+            : {})}
+          {...(renderCodeViewFooter ? { renderCodeViewFooter } : {})}
+          items={items}
+          selectedLines={selectedLines}
+          onSelectedLinesChange={setSelectedLines}
+          options={{
+            ...options,
+            enableGutterUtility: draft === null,
+            enableLineSelection: draft === null,
+            onGutterUtilityClick: beginComment,
+            onItemCollapsedChange: (_item, nextItem) =>
+              onFileCollapsedChange(nextItem.id, nextItem.collapsed === true),
+          }}
+          renderHeaderFilenameSuffix={(item) =>
+            item.type === "diff" ? renderHeaderFilenameSuffix(item.fileDiff) : null
           }
-        : {})}
-      {...(renderCodeViewFooter ? { renderCodeViewFooter } : {})}
-      items={items}
-      selectedLines={selectedLines}
-      onSelectedLinesChange={setSelectedLines}
-      options={{
-        ...options,
-        enableGutterUtility: draft === null,
-        enableLineSelection: draft === null,
-        onGutterUtilityClick: beginComment,
-        onItemCollapsedChange: (_item, nextItem) =>
-          onFileCollapsedChange(nextItem.id, nextItem.collapsed === true),
-      }}
-      renderHeaderFilenameSuffix={(item) =>
-        item.type === "diff" ? renderHeaderFilenameSuffix(item.fileDiff) : null
-      }
-      renderHeaderPrefix={(item) =>
-        item.type === "diff"
-          ? renderHeaderPrefix(item.fileDiff, item.id, item.collapsed === true)
-          : null
-      }
-      renderAnnotation={(...[annotation]) => {
-        if (annotation.metadata.imagePath !== undefined) {
-          return renderImagePreview?.(annotation.metadata.imagePath) ?? null;
-        }
-        const hasDraft = annotation.metadata.entries.some((entry) => entry.kind === "draft");
-        return (
-          <div
-            className={hasDraft ? "py-1" : "divide-y divide-border/30 border-y border-border/30"}
-          >
-            {annotation.metadata.entries.map((entry) => (
-              <DiffCommentAnnotation
-                key={entry.id}
-                environmentId={environmentId}
-                projectId={projectId}
-                ownerKey={JSON.stringify([
-                  environmentId,
-                  composerDraftTarget,
-                  codeViewKey,
-                  entry.id,
-                ])}
-                kind={entry.kind}
-                rangeLabel={entry.rangeLabel}
-                text={entry.kind === "draft" ? draftText : entry.text}
-                onTextChange={setDraftText}
-                onCancel={() => removeEntry(entry.id)}
-                onComment={(text) => submitEntry(entry.id, text)}
-                onDelete={() => removeEntry(entry.id)}
-              />
-            ))}
-          </div>
-        );
-      }}
-    />
+          renderHeaderPrefix={(item) =>
+            item.type === "diff"
+              ? renderHeaderPrefix(item.fileDiff, item.id, item.collapsed === true)
+              : null
+          }
+          renderAnnotation={(...[annotation]) => {
+            if (annotation.metadata.imagePath !== undefined) {
+              return renderImagePreview?.(annotation.metadata.imagePath) ?? null;
+            }
+            const hasDraft = annotation.metadata.entries.some((entry) => entry.kind === "draft");
+            return (
+              <div
+                className={
+                  hasDraft ? "py-1" : "divide-y divide-border/30 border-y border-border/30"
+                }
+              >
+                {annotation.metadata.entries.map((entry) => (
+                  <DiffCommentAnnotation
+                    key={entry.id}
+                    environmentId={environmentId}
+                    projectId={projectId}
+                    ownerKey={JSON.stringify([
+                      environmentId,
+                      composerDraftTarget,
+                      codeViewKey,
+                      entry.id,
+                    ])}
+                    kind={entry.kind}
+                    rangeLabel={entry.rangeLabel}
+                    text={entry.kind === "draft" ? draftText : entry.text}
+                    onTextChange={setDraftText}
+                    onCancel={() => removeEntry(entry.id)}
+                    onComment={(text) => submitEntry(entry.id, text)}
+                    onDelete={() => removeEntry(entry.id)}
+                  />
+                ))}
+              </div>
+            );
+          }}
+        />
+      </div>
+    </EditProvider>
   );
 }

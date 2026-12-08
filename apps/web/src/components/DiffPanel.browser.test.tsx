@@ -53,6 +53,10 @@ const state = vi.hoisted(() => ({
   checkpointDiffReads: 0,
   turnItemDetailReads: 0,
   editorOpens: [] as string[],
+  canWriteFiles: false,
+  diffFileContents: undefined as unknown,
+  readFile: vi.fn(),
+  writeFile: vi.fn(),
 }));
 
 vi.mock("~/state/server", () => ({
@@ -112,7 +116,20 @@ vi.mock("~/state/queries", () => ({
   },
   useDebouncedValue: <A,>(value: A) => value,
 }));
-vi.mock("~/state/use-atom-command", () => ({ useAtomCommand: () => async () => {} }));
+vi.mock("~/state/use-atom-command", () => ({
+  useAtomCommand: () => async () => state.diffFileContents,
+}));
+vi.mock("~/state/use-atom-query-runner", () => ({ useAtomQueryRunner: () => state.readFile }));
+vi.mock(import("~/state/session"), async (original) => ({
+  ...(await original()),
+  readEnvironmentScope: () => state.canWriteFiles,
+  useEnvironmentScope: () => state.canWriteFiles,
+}));
+vi.mock(import("@t3tools/client-runtime/state/runtime"), async (original) => ({
+  ...(await original()),
+  runAtomCommand: ((_registry: unknown, _command: unknown, request: unknown) =>
+    state.writeFile(request)) as never,
+}));
 vi.mock("~/editorPreferences", () => ({
   useOpenInPreferredEditor: () => async (target: string) => {
     state.editorOpens.push(target);
@@ -169,7 +186,9 @@ vi.mock("./diffs/DiffFileTree", () => ({ DiffFileTree: () => null }));
 vi.mock("./DiffFilePathCopyButton", () => ({ DiffFilePathCopyButton: () => null }));
 
 import DiffPanel from "./DiffPanel";
+import { clearProjectFileQueryData } from "./files/projectFilesQueryState";
 import { useComposerDraftStore } from "~/composerDraftStore";
+import { isMacPlatform } from "~/lib/utils";
 import { useDiffPanelSessionStore, useDiffPanelStore } from "~/diffPanelStore";
 import { selectThreadRightPanelState, useRightPanelStore } from "~/rightPanelStore";
 
@@ -226,6 +245,12 @@ function setup(failedBaseRef: string | null) {
   state.checkpointDiffReads = 0;
   state.turnItemDetailReads = 0;
   state.editorOpens = [];
+  state.canWriteFiles = false;
+  state.diffFileContents = undefined;
+  state.readFile.mockReset();
+  state.writeFile
+    .mockReset()
+    .mockResolvedValue(AsyncResult.success({ relativePath: "src/diff.ts" }));
   const patch = Atom.make<AsyncResult.AsyncResult<ReviewDiffPreviewSource, Error>>(
     AsyncResult.initial(),
   );
@@ -814,4 +839,109 @@ it("preserves unsaved annotation drafts across hide and reopen without reading w
     useDiffPanelStore.getState().selectGitScope(context.threadRef, "unstaged");
   });
   await expect.element(draftBox).not.toBeInTheDocument();
+});
+
+const notesPatch = (line: string) =>
+  `diff --git a/notes.txt b/notes.txt\n--- a/notes.txt\n+++ b/notes.txt\n@@ -1,4 +1,4 @@\n one\n two\n-before\n+${line}\n four\n`;
+
+function focusedEditor() {
+  let active = document.activeElement;
+  while (active?.shadowRoot?.activeElement) active = active.shadowRoot.activeElement;
+  return active?.getAttribute("contenteditable") === "true" ? active : null;
+}
+
+it("saves what is typed into a working tree diff, and holds a refresh back meanwhile", async () => {
+  using context = setup("origin/orphan");
+  const path = "notes.txt";
+  using _file = {
+    [Symbol.dispose]: () => clearProjectFileQueryData(context.threadRef.environmentId, cwd, path),
+  };
+  const contents = "one\ntwo\nafter\nfour\n";
+  state.canWriteFiles = true;
+  state.diffFileContents = AsyncResult.success({
+    oldContents: "one\ntwo\nbefore\nfour\n",
+    newContents: contents,
+  });
+  state.readFile.mockResolvedValue(
+    AsyncResult.success({
+      relativePath: path,
+      contents,
+      byteLength: contents.length,
+      truncated: false,
+    }),
+  );
+  const metadata = preview();
+  const source = {
+    ...metadata.sources[0]!,
+    files: [{ path, previousPath: null, additions: 1, deletions: 1 }],
+  };
+  state.previews.set("main", Atom.make(AsyncResult.success({ ...metadata, sources: [source] })));
+  context.registry.set(
+    context.patch,
+    AsyncResult.success({ ...source, diff: notesPatch("after") }),
+  );
+  useDiffPanelStore.getState().selectBranchBaseRef(context.threadRef, "main");
+  await using screen = await render(
+    <RegistryContext.Provider value={context.registry}>
+      <div style={{ height: 600, display: "flex", flexDirection: "column" }}>
+        <DiffPanel composerDraftTarget={context.threadRef} workspaceMutationId={null} visible />
+      </div>
+    </RegistryContext.Provider>,
+  );
+  await userEvent.click(screen.getByText("after", { exact: true }));
+  await vi.waitFor(() => expect(focusedEditor()).not.toBeNull());
+  await userEvent.keyboard("{End}xy");
+
+  // The diff is read again while the caret is in the file, from before the last key was saved.
+  state.diffFileContents = AsyncResult.success({
+    oldContents: "one\ntwo\nbefore\nfour\n",
+    newContents: "one\ntwo\nafterx\nfour\n",
+  });
+  await act(() =>
+    context.registry.set(
+      context.patch,
+      AsyncResult.success({ ...source, diff: notesPatch("afterx") }),
+    ),
+  );
+  await userEvent.keyboard("z");
+  expect(focusedEditor()?.textContent).toContain("afterxyz");
+
+  await userEvent.keyboard(
+    isMacPlatform(navigator.platform) ? "{Meta>}s{/Meta}" : "{Control>}s{/Control}",
+  );
+  expect(state.writeFile).toHaveBeenLastCalledWith({
+    environmentId: context.threadRef.environmentId,
+    input: { cwd, relativePath: path, contents: "one\ntwo\nafterxyz\nfour\n" },
+  });
+});
+
+it("leaves a commit's diff read-only", async () => {
+  using context = setup(null);
+  const path = "notes.txt";
+  const sha = "0123456789abcdef0123456789abcdef01234567";
+  state.canWriteFiles = true;
+  const metadata = preview();
+  const source = {
+    ...metadata.sources[0]!,
+    id: sha,
+    kind: "commit" as const,
+    headRef: sha,
+    files: [{ path, previousPath: null, additions: 1, deletions: 1 }],
+  };
+  state.previews.set(null, Atom.make(AsyncResult.success({ ...metadata, sources: [source] })));
+  context.registry.set(
+    context.patch,
+    AsyncResult.success({ ...source, diff: notesPatch("after") }),
+  );
+  useDiffPanelStore.getState().selectCommit(context.threadRef, sha, null);
+  await using screen = await render(
+    <RegistryContext.Provider value={context.registry}>
+      <div style={{ height: 600, display: "flex", flexDirection: "column" }}>
+        <DiffPanel composerDraftTarget={context.threadRef} workspaceMutationId={null} visible />
+      </div>
+    </RegistryContext.Provider>,
+  );
+  await userEvent.click(screen.getByText("after", { exact: true }));
+  // Editing starts by reading the file, in the click itself.
+  expect(state.readFile).not.toHaveBeenCalled();
 });
