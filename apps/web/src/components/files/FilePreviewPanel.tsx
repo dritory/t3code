@@ -147,6 +147,9 @@ import {
   workspaceAssetResource,
 } from "./filePreviewMode";
 import { setMarkdownTaskChecked } from "@t3tools/shared/markdownTaskEdits";
+import type { ChangeBrief, ChangeBriefNote } from "@t3tools/shared/changeBrief";
+import { briefNotesFor } from "../code/changeBrief";
+import { ChangeBriefNoteBody, useBriefKindLabels } from "../code/ChangeBriefNotes";
 import type { RemovedLines } from "../code/fileChangeMarks";
 import { useFileChangeMarks } from "../code/useFileChangeMarks";
 import { FileSaveConflictBanner } from "./FileSaveConflictBanner";
@@ -167,6 +170,7 @@ interface FilePreviewPanelProps {
   /** The tree has a column of its own (the code layout), so an open file shows without one. */
   explorerElsewhere?: boolean;
   changeMarksRevision?: string | null | undefined;
+  changeBrief?: ChangeBrief | null | undefined;
   cwd: string;
   projectName: string;
   projectId?: ProjectId | undefined;
@@ -952,9 +956,12 @@ interface EditableFileSurfaceProps {
   removedLines?: ReadonlyArray<RemovedLines>;
   /** Leaves out the comment button that follows the pointer; a line number still starts a comment. */
   quietGutter?: boolean;
+  /** Notes from the agent's brief that name a line of this file. */
+  briefNotes?: ReadonlyArray<ChangeBriefNote>;
 }
 
 const NO_REMOVED_LINES: ReadonlyArray<RemovedLines> = [];
+const NO_BRIEF_NOTES: ReadonlyArray<ChangeBriefNote> = [];
 
 interface FileSelectionOverride {
   revealRequestId: number;
@@ -977,7 +984,9 @@ function EditableFileSurface({
   extraCss,
   removedLines = NO_REMOVED_LINES,
   quietGutter = false,
+  briefNotes = NO_BRIEF_NOTES,
 }: EditableFileSurfaceProps) {
+  const briefKindLabels = useBriefKindLabels();
   const diffThemeName = useDiffThemeName(resolvedTheme);
   const messages = useMessages();
   const addReviewComment = useComposerDraftStore((store) => store.addReviewComment);
@@ -1048,14 +1057,23 @@ function EditableFileSurface({
   };
 
   const lineCount = externalFile.contents.split("\n").length;
+  const clampLine = (line: number) => Math.min(Math.max(line, 1), lineCount);
+  const noteLines = [...new Set(briefNotes.map((note) => clampLine(note.line ?? 1)))];
   const shownAnnotations: FileCommentLineAnnotation[] =
-    removedLines.length === 0
+    removedLines.length === 0 && noteLines.length === 0
       ? lineAnnotations
       : [
           ...lineAnnotations,
           ...removedLines.map((run) => ({
-            lineNumber: Math.min(Math.max(run.afterLine, 1), lineCount),
+            lineNumber: clampLine(run.afterLine),
             metadata: { entries: [], removed: run.lines },
+          })),
+          ...noteLines.map((lineNumber) => ({
+            lineNumber,
+            metadata: {
+              entries: [],
+              briefNotes: briefNotes.filter((note) => clampLine(note.line ?? 1) === lineNumber),
+            },
           })),
         ];
   const handleEditChange = ({
@@ -1080,7 +1098,10 @@ function EditableFileSurface({
     if (!nextLineAnnotations) return;
     if (nextLineAnnotations === shownAnnotations) return;
     const remapped = remapFileCommentAnnotations(
-      nextLineAnnotations.filter((annotation) => annotation.metadata.removed === undefined),
+      nextLineAnnotations.filter(
+        (annotation) =>
+          annotation.metadata.removed === undefined && annotation.metadata.briefNotes === undefined,
+      ),
     );
     // The editor hands back the array it was given until an edit moves an annotation.
     setLineAnnotations((current) => (current === nextLineAnnotations ? current : remapped));
@@ -1259,6 +1280,19 @@ function EditableFileSurface({
               if (annotation.metadata.removed) {
                 return <RemovedLinesBlock lines={annotation.metadata.removed} />;
               }
+              if (annotation.metadata.briefNotes) {
+                return (
+                  <div className="mr-20 flex flex-col gap-1.5 border-l-2 border-info/60 bg-info/6 py-1.5 pr-3 pl-3 font-sans">
+                    {annotation.metadata.briefNotes.map((note) => (
+                      <ChangeBriefNoteBody
+                        key={`${note.kind}:${note.text}`}
+                        note={note}
+                        label={briefKindLabels[note.kind]}
+                      />
+                    ))}
+                  </div>
+                );
+              }
               // Sent comments stay annotated so a failed send can restore them at remapped lines.
               const entries = promptFileCommentEntries(
                 annotation.metadata.entries,
@@ -1418,6 +1452,7 @@ function FilePreviewPanelContent({
   workspaceMutationId,
   explorerElsewhere = false,
   changeMarksRevision,
+  changeBrief = null,
 }: FilePreviewPanelProps) {
   const handlePendingChange = useStableCallback((path: string, pending: boolean) => {
     if (pending) useRightPanelStore.getState().keepFile(threadRef, path);
@@ -1505,6 +1540,10 @@ function FilePreviewPanelContent({
     relativePath: isHostFile ? null : previewPath,
     revision: changeMarksRevision,
   });
+  const briefNotes =
+    previewPath === null || isHostFile
+      ? NO_BRIEF_NOTES
+      : briefNotesFor(changeBrief, [previewPath]).filter((note) => note.line !== undefined);
   const showExplorer =
     ownsExplorer &&
     shouldShowFileExplorer({
@@ -2160,6 +2199,7 @@ function FilePreviewPanelContent({
                   extraCss={changeMarks.css}
                   removedLines={showRemovedLines ? changeMarks.removed : NO_REMOVED_LINES}
                   quietGutter={changeMarksRevision !== undefined}
+                  briefNotes={briefNotes}
                 />
               </DiffWorkerPoolProvider>
             )

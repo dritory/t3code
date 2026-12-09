@@ -1136,6 +1136,12 @@ export function summarizeT3ToolCalls(
           );
       break;
     }
+    case "change-brief": {
+      label = done
+        ? resolve(msg`Wrote the change brief`)
+        : resolve(msg`Tried to write the change brief`);
+      break;
+    }
     case "send-to-user": {
       const count = selected.length;
       label = done

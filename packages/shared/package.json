@@ -192,6 +192,10 @@
       "types": "./src/notebookOutput.ts",
       "import": "./src/notebookOutput.ts"
     },
+    "./changeBrief": {
+      "types": "./src/changeBrief.ts",
+      "import": "./src/changeBrief.ts"
+    },
     "./toolOutput": {
       "types": "./src/toolOutput.ts",
       "import": "./src/toolOutput.ts"

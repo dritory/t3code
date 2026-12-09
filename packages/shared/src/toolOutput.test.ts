@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import {
+  changeBriefFromToolItem,
   commandIndicatesFailure,
   compactDynamicToolOutput,
   compactT3McpToolOutput,
@@ -10,6 +11,29 @@ import {
   toolOutputImages,
   toolOutputIndicatesFailure,
 } from "./toolOutput.ts";
+
+describe("changeBriefFromToolItem", () => {
+  const brief = {
+    summary: "Totals include VAT.",
+    notes: [{ kind: "assumption", text: "VAT is 25%.", path: "src/tax.ts", line: 3 }],
+    files: [{ path: "src/tax.ts", attention: "read" }],
+  };
+
+  it("reads a brief through the envelope Claude Code stores, and from no other tool", () => {
+    const output = { content: JSON.stringify({ changeBrief: brief, message: "Shown." }) };
+    expect(changeBriefFromToolItem({ toolName: "mcp__t3-code__change_brief", output })).toEqual(
+      brief,
+    );
+    expect(changeBriefFromToolItem({ toolName: "mcp__t3-code__send_to_user", output })).toBe(
+      undefined,
+    );
+  });
+
+  it("drops a brief with a malformed note rather than showing part of it", () => {
+    const output = { changeBrief: { ...brief, notes: [{ kind: "guess", text: "?" }] } };
+    expect(changeBriefFromToolItem({ toolName: "t3-code.change_brief", output })).toBe(undefined);
+  });
+});
 
 describe("compactDynamicToolOutput", () => {
   it("extracts IDs through the MCP result envelopes used by T3 summaries", () => {

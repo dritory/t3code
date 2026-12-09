@@ -5,6 +5,12 @@ import {
 import * as Predicate from "effect/Predicate";
 
 import {
+  CHANGE_BRIEF_MAX_BYTES,
+  CHANGE_BRIEF_TOOL_NAME,
+  readChangeBrief,
+  type ChangeBrief,
+} from "./changeBrief.ts";
+import {
   HTML_RENDER_TOOL_NAME,
   readHtmlRenderReference,
   type HtmlRenderReference,
@@ -62,6 +68,7 @@ interface CompactToolOutput {
   guides?: Array<{ outcome: "started" | "running" | "failed" }>;
   checks?: Array<{ rerun: boolean }>;
   sentMessage?: string;
+  changeBrief?: ChangeBrief;
 }
 
 function readResult(value: unknown, budget: ResultReadBudget, depth = 0): ResultEnvelope {
@@ -151,10 +158,16 @@ export function compactDynamicToolOutput(
   value: unknown,
   toolName?: string | null,
 ): CompactToolOutput | undefined {
-  const readsThread = resolveT3McpToolId(toolName) === "t3_thread_read";
+  const toolId = resolveT3McpToolId(toolName);
+  const readsThread = toolId === "t3_thread_read";
+  const readsBrief = toolId === CHANGE_BRIEF_TOOL_NAME;
   const budget: ResultReadBudget = {
     // Thread-read pages can exceed the generic envelope budget before JSON escaping.
-    remainingBytes: readsThread ? 128 * 1024 : MAX_PARSED_BYTES,
+    remainingBytes: readsThread
+      ? 128 * 1024
+      : readsBrief
+        ? CHANGE_BRIEF_MAX_BYTES
+        : MAX_PARSED_BYTES,
     remainingNodes: MAX_ENVELOPE_NODES,
     exceeded: false,
   };
@@ -191,6 +204,10 @@ export function compactDynamicToolOutput(
       data.sentMessage.length <= SEND_TO_USER_MAX_LENGTH
     ) {
       output.sentMessage = data.sentMessage;
+    }
+    if (readsBrief) {
+      const changeBrief = readChangeBrief(data.changeBrief);
+      if (changeBrief !== undefined) return result.failed ? { isError: true } : { changeBrief };
     }
     const htmlRender = readHtmlRenderReference(data.htmlRender);
     if (htmlRender !== undefined) output.htmlRender = htmlRender;
@@ -288,6 +305,15 @@ export function sentMessageFromToolItem(item: {
   }
   const output = compactDynamicToolOutput(item.output);
   return output?.isError ? undefined : output?.sentMessage;
+}
+
+/** The brief the agent handed in with `change_brief`, which clients show beside the code. */
+export function changeBriefFromToolItem(item: {
+  readonly toolName: string | null | undefined;
+  readonly output?: unknown;
+}): ChangeBrief | undefined {
+  if (resolveT3McpToolId(item.toolName) !== CHANGE_BRIEF_TOOL_NAME) return undefined;
+  return compactDynamicToolOutput(item.output, item.toolName)?.changeBrief;
 }
 
 /** The thread-owned file `preview_recording_stop` stored for the agent. */

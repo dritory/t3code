@@ -444,6 +444,7 @@ import { useDraftEnvironmentRouting } from "./chat/useDraftEnvironmentRouting";
 import { branchMismatchBannerItem, extensionStatusBannerItem } from "./chat/ThreadActivityBanners";
 import { ThreadNow, ThreadSyncStatus } from "./chat/ThreadNow";
 import { threadRuntimeIsActive, type ThreadStructure } from "@t3tools/client-runtime/state/shell";
+import { latestChangeBrief } from "./code/changeBrief";
 import { useDelayedStatus } from "../hooks/useDelayedStatus";
 import { useTimelineFollow } from "./chat/useTimelineFollow";
 import {
@@ -2795,6 +2796,13 @@ export default function ChatView(props: ChatViewProps) {
     Schema.Boolean,
   );
   const hideCodeRailStable = useStableCallback(() => setCodeRailHidden(true));
+  const changeBrief = codeLayout
+    ? latestChangeBrief(serverProjection?.turnItems ?? EMPTY_TURN_ITEMS)
+    : null;
+  const openFileAtLineStable = useStableCallback((relativePath: string, line?: number) => {
+    if (activeThreadRef)
+      useRightPanelStore.getState().openFile(activeThreadRef, relativePath, line);
+  });
   const showChangesStable = useStableCallback((path: string | null) => {
     addDiffSurfaceStable();
     if (path !== null && activeThreadRef !== null) {
@@ -3828,6 +3836,7 @@ export default function ChatView(props: ChatViewProps) {
         workspaceRoot: activeWorkspaceRoot,
         explorerElsewhere: codeLayout,
         changeMarksRevision: codeLayout ? workspaceRevision.revision : undefined,
+        changeBrief,
         availableEditors,
         pendingSurfaceIds: pendingFileSurfaceIds,
         onOpenFile: openFileSurfaceStable,
@@ -3922,6 +3931,8 @@ export default function ChatView(props: ChatViewProps) {
             activeRightPanelSurface?.kind === "file" ? activeRightPanelSurface.revealRequestId : 0
           }
           changesActive={activeRightPanelKind === "diff"}
+          brief={changeBrief}
+          onOpenFileAtLine={openFileAtLineStable}
           onOpenFile={openFileSurfaceStable}
           onShowChanges={showChangesStable}
           onHide={hideCodeRailStable}

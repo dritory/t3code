@@ -1,3 +1,4 @@
+import type { ChangeBrief } from "@t3tools/shared/changeBrief";
 import { useGT } from "gt-react";
 import type {
   EditorId,
@@ -73,6 +74,8 @@ interface RightPanelFileProps {
   readonly explorerElsewhere: boolean;
   /** The workspace revision to mark an open file's changed lines under; undefined leaves them unmarked. */
   readonly changeMarksRevision: string | null | undefined;
+  /** The agent's latest brief, whose notes show inside the file they are about. */
+  readonly changeBrief: ChangeBrief | null;
   readonly availableEditors: ReadonlyArray<EditorId>;
   readonly pendingSurfaceIds: ReadonlySet<string>;
   readonly onOpenFile: (relativePath: string, tabMode?: FileTabMode) => void;
@@ -308,6 +311,7 @@ export function RightPanelSurfaceContent(props: {
             environmentId={props.environmentId}
             explorerElsewhere={files.explorerElsewhere}
             changeMarksRevision={files.changeMarksRevision}
+            changeBrief={files.changeBrief}
             cwd={files.workspaceRoot ?? ""}
             projectName={files.projectName ?? ""}
             projectId={files.projectId}

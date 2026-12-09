@@ -1,4 +1,5 @@
 import type { LineAnnotation, SelectedLineRange } from "@pierre/diffs";
+import type { ChangeBriefNote } from "@t3tools/shared/changeBrief";
 import { msg } from "gt-react";
 import { m, type MessageResolver } from "~/i18n/messages";
 
@@ -14,6 +15,8 @@ export interface FileCommentAnnotationGroup {
   entries: FileCommentAnnotationEntry[];
   /** Lines the branch removed here; such an annotation is derived from the diff, not kept as state. */
   removed?: ReadonlyArray<string>;
+  /** Notes from the agent's brief about this line; derived from the brief, not kept as state. */
+  briefNotes?: ReadonlyArray<ChangeBriefNote>;
 }
 
 export type FileCommentLineAnnotation = LineAnnotation<FileCommentAnnotationGroup>;
