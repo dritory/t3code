@@ -1,6 +1,6 @@
 import type { EnvironmentMachineKind, ScopedThreadRef, VcsStatusResult } from "@t3tools/contracts";
 import { useGT } from "gt-react";
-import { FolderGit2Icon, GitBranchIcon } from "lucide-react";
+import { FolderGit2Icon, FolderIcon, GitBranchIcon } from "lucide-react";
 
 import { useOpenPrLink } from "~/lib/openPullRequestLink";
 import { cn } from "~/lib/utils";
@@ -21,6 +21,8 @@ export function ThreadContextLine(props: {
   readonly branch: string | null;
   /** The thread has its own worktree rather than the project's checkout. */
   readonly worktree: boolean;
+  /** The folder the thread works in; its last segment tells one worktree from another. */
+  readonly folder: string | null;
   readonly branchPr: VcsStatusResult["pr"];
   readonly onOpenDetails: () => void;
 }) {
@@ -33,7 +35,13 @@ export function ThreadContextLine(props: {
   );
   const openPrLink = useOpenPrLink(props.threadRef);
   const { number, url, status } = displayed;
-  const BranchIcon = props.worktree ? FolderGit2Icon : GitBranchIcon;
+  const folderName = props.folder?.split(/[\\/]/).findLast((segment) => segment !== "") ?? null;
+  const detailsLabel =
+    props.folder === null
+      ? gt`Thread details`
+      : props.worktree
+        ? gt`Works in the worktree ${{ folder: props.folder }}`
+        : gt`Works in the project's own checkout, ${{ folder: props.folder }}`;
   return (
     <div
       data-thread-context-line
@@ -48,7 +56,7 @@ export function ThreadContextLine(props: {
             className="-mx-1 flex h-6 min-w-0 flex-1 items-center gap-3 rounded-sm px-1 text-left outline-hidden hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
           />
         }
-        label={gt`Thread details`}
+        label={detailsLabel}
       >
         {props.machineLabel !== null ? (
           <span className="flex min-w-0 shrink items-center gap-1.5">
@@ -59,8 +67,23 @@ export function ThreadContextLine(props: {
             <span className="truncate">{props.machineLabel}</span>
           </span>
         ) : null}
+        {folderName !== null ? (
+          <span
+            className={cn(
+              "flex min-w-0 shrink items-center gap-1.5",
+              props.worktree && "text-info-foreground",
+            )}
+          >
+            {props.worktree ? (
+              <FolderGit2Icon aria-hidden className="size-3.5 shrink-0" />
+            ) : (
+              <FolderIcon aria-hidden className="size-3.5 shrink-0" />
+            )}
+            <span className="truncate font-mono">{folderName}</span>
+          </span>
+        ) : null}
         <span className="flex min-w-0 flex-1 items-center gap-1.5">
-          <BranchIcon aria-hidden className="size-3.5 shrink-0" />
+          <GitBranchIcon aria-hidden className="size-3.5 shrink-0" />
           <span className="truncate font-mono">
             {props.branch ?? gt({ context: "the thread has no git branch" })`No branch`}
           </span>

@@ -22,6 +22,7 @@ import { briefAttention } from "./changeBrief";
 import { CHANGE_GROUPS, type ChangeGroup, changeGroupOf } from "./changeGroups";
 import { CODE_RAIL_DEFAULT_WIDTH } from "./codeLayout";
 import { FilesColumnToggle } from "./FilesColumnToggle";
+import { RunningSection } from "./RunningSection";
 import { useThreadChanges } from "./useThreadChanges";
 
 const CODE_RAIL_WIDTH_STORAGE_KEY = "t3code:code-rail-width";
@@ -48,6 +49,9 @@ interface CodeRailProps {
   /** Shows the Changes diff, scrolled to `path` when one is given (named from the repository root). */
   readonly onShowChanges: (path: string | null) => void;
   readonly onHide: () => void;
+  /** The thread's terminals with a live process, for the Running block. */
+  readonly runningTerminals: ReadonlyArray<{ readonly id: string; readonly label: string }>;
+  readonly onOpenTerminal: (terminalId: string) => void;
 }
 
 function changeStatus(file: ReviewDiffFileStat): GitStatus {
@@ -320,6 +324,12 @@ const CodeRail = memo(function CodeRail(props: CodeRailProps) {
           gitStatuses={treeStatuses}
         />
       </div>
+      <RunningSection
+        environmentId={props.environmentId}
+        threadId={props.threadRef.threadId}
+        terminals={props.runningTerminals}
+        onOpenTerminal={props.onOpenTerminal}
+      />
       <RightPanelResizeHandle
         handlers={handlers}
         className="left-full"

@@ -9,6 +9,8 @@ export interface FileCommentAnnotationEntry {
   startLine: number;
   endLine: number;
   text: string;
+  /** What a draft answers, such as a note from the agent's brief; it leads the comment once written. */
+  about?: string;
 }
 
 export interface FileCommentAnnotationGroup {

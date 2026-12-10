@@ -23102,5 +23102,8 @@
   "9fee73fef652b246": "Comentarios",
   "3dacb220c9efe17d": "Botón de comentario al pasar el cursor",
   "76292120c798553f": "Se muestra en este archivo",
-  "80eea8bf570080ab": "Revisión"
+  "80eea8bf570080ab": "Revisión",
+  "8f871100976a4ab5": ["Trabaja en el worktree ", ["folder"]],
+  "60b5787a33c53e24": ["Trabaja en la copia propia del proyecto, ", ["folder"]],
+  "97688edf9b3d4daa": "Cuestionar"
 }

@@ -2796,6 +2796,13 @@ export default function ChatView(props: ChatViewProps) {
     Schema.Boolean,
   );
   const hideCodeRailStable = useStableCallback(() => setCodeRailHidden(true));
+  const openRunningTerminal = (terminalId: string) => {
+    if (activeThreadRef === null) return;
+    const terminals = useTerminalUiStateStore.getState();
+    terminals.setActiveTerminal(activeThreadRef, terminalId);
+    terminals.setTerminalOpen(activeThreadRef, true);
+  };
+  const openRunningTerminalStable = useStableCallback(openRunningTerminal);
   const changeBrief = codeLayout
     ? latestChangeBrief(serverProjection?.turnItems ?? EMPTY_TURN_ITEMS)
     : null;
@@ -3940,6 +3947,11 @@ export default function ChatView(props: ChatViewProps) {
           onOpenFile={openFileSurfaceStable}
           onShowChanges={showChangesStable}
           onHide={hideCodeRailStable}
+          runningTerminals={runningTerminalIds.map((id) => ({
+            id,
+            label: activeTerminalLabelsById.get(id) ?? id,
+          }))}
+          onOpenTerminal={openRunningTerminalStable}
         />
       </Suspense>
     ) : null;
@@ -4016,6 +4028,7 @@ export default function ChatView(props: ChatViewProps) {
             machineLabel={activeEnvironmentOption?.label ?? activeEnvironment?.label ?? null}
             branch={gitStatusQuery.data?.refName ?? activeThreadBranch}
             worktree={activeThread.worktreePath !== null}
+            folder={activeWorkspaceRoot ?? null}
             branchPr={gitStatusQuery.data?.pr ?? null}
             onOpenDetails={toggleThreadPanelStable}
           />

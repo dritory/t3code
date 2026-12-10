@@ -23177,5 +23177,8 @@
   "9fee73fef652b246": "Kommentare",
   "3dacb220c9efe17d": "Kommentarschaltfläche beim Überfahren",
   "76292120c798553f": "In dieser Datei angezeigt",
-  "80eea8bf570080ab": "Review"
+  "80eea8bf570080ab": "Review",
+  "8f871100976a4ab5": ["Arbeitet im Worktree ", ["folder"]],
+  "60b5787a33c53e24": ["Arbeitet im eigenen Checkout des Projekts, ", ["folder"]],
+  "97688edf9b3d4daa": "Hinterfragen"
 }

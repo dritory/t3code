@@ -1162,6 +1162,7 @@ function EditableFileSurface({
     const entry = lineAnnotations
       .flatMap((annotation) => annotation.metadata.entries)
       .find((candidate) => candidate.id === entryId);
+    const said = entry?.about ? `> ${entry.about}\n\n${text}` : text;
     if (entry) {
       addReviewComment(
         composerDraftTarget,
@@ -1170,7 +1171,7 @@ function EditableFileSurface({
           filePath: relativePath,
           startLine: entry.startLine,
           endLine: entry.endLine,
-          text,
+          text: said,
           contents,
         }),
       );
@@ -1181,7 +1182,7 @@ function EditableFileSurface({
         metadata: {
           entries: annotation.metadata.entries.map((annotationEntry) =>
             annotationEntry.id === entryId
-              ? { ...annotationEntry, kind: "comment", text }
+              ? { ...annotationEntry, kind: "comment", text: said }
               : annotationEntry,
           ),
         },
@@ -1189,7 +1190,7 @@ function EditableFileSurface({
     );
   };
 
-  const beginComment = (range: SelectedLineRange) => {
+  const beginComment = (range: SelectedLineRange, about?: string) => {
     editorRef.current?.setSelections([]);
     editorRef.current?.blur();
     const { startLine, endLine } = normalizeFileCommentRange(range);
@@ -1199,6 +1200,7 @@ function EditableFileSurface({
       startLine,
       endLine,
       text: "",
+      ...(about === undefined ? {} : { about }),
     };
     setLineAnnotations((current) => {
       const withoutDraft = current.flatMap((annotation) => {
@@ -1307,11 +1309,25 @@ function EditableFileSurface({
                 return (
                   <div className="mr-20 flex flex-col gap-1.5 border-l-2 border-info/60 bg-info/6 py-1.5 pr-3 pl-3 font-sans">
                     {annotation.metadata.briefNotes.map((note) => (
-                      <ChangeBriefNoteBody
-                        key={`${note.kind}:${note.text}`}
-                        note={note}
-                        label={briefKindLabels[note.kind]}
-                      />
+                      <div key={`${note.kind}:${note.text}`} className="flex items-start gap-2">
+                        <span className="min-w-0 flex-1">
+                          <ChangeBriefNoteBody note={note} label={briefKindLabels[note.kind]} />
+                        </span>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="xs"
+                          className="shrink-0"
+                          onClick={() =>
+                            beginComment(
+                              { start: annotation.lineNumber, end: annotation.lineNumber },
+                              `${briefKindLabels[note.kind]}: ${note.text}`,
+                            )
+                          }
+                        >
+                          <T>Challenge</T>
+                        </Button>
+                      </div>
                     ))}
                   </div>
                 );

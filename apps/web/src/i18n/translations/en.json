@@ -22816,5 +22816,8 @@
   "9fee73fef652b246": "Comments",
   "3dacb220c9efe17d": "Comment button on hover",
   "76292120c798553f": "Shown in this file",
-  "80eea8bf570080ab": "Review"
+  "80eea8bf570080ab": "Review",
+  "8f871100976a4ab5": ["Works in the worktree ", ["folder"]],
+  "60b5787a33c53e24": ["Works in the project's own checkout, ", ["folder"]],
+  "97688edf9b3d4daa": "Challenge"
 }

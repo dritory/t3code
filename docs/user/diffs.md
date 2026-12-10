@@ -12,6 +12,9 @@ Set **Settings → Appearance → Thread layout** to **Code** (web and desktop, 
 - Click a line on the new side of an **Uncommitted** or **Changes** diff to type in it. Edits save by themselves, and `mod+s` saves at once. A commit's diff stays read-only.
 - If the file changed on disk while you were typing (the agent edited it, say), your edit is not saved over it. A banner asks whether to keep your version or load the file.
 - **Hide code** (the panel toggle above the conversation, `mod+alt+b`) folds the code away and gives the window to the conversation; **Show code** brings it back. Threads you have not opened yet follow your last choice.
+- **Challenge** on one of the agent's notes inside a file opens a comment at that line with the note quoted, so your next message tells the agent exactly which choice you question.
+- While the thread has something running, the foot of the files column lists it: terminals with a live process and the local servers they started. Click a terminal to open it, or a server to open it in the browser panel.
+- The line under the chat title names the folder the thread works in next to its branch, in blue when that folder is the thread's own worktree.
 - Each column folds from its own header: the files column from its leading corner, the code from the end of its tab bar, and the thread list from the end of the chat header.
 - The line under the conversation's title names the machine, the branch and the pull request. Click it for the full thread details.
 - A window too narrow for the columns keeps the chat layout.
