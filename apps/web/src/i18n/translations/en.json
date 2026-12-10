@@ -22779,7 +22779,6 @@
   "a994d4e4accede16": "Deleted",
   "d1358a12d37ed061": "Modified",
   "5796d94c638231e7": "Renamed",
-  "0bbbc9421349e687": "Changed in the latest turn",
   "e5a0963cb318a3ee": "Resize files column",
   "532425965dc6d52e": "This folder is not a Git repository.",
   "5a708c8019a8ea99": "Loading changes…",
@@ -22794,11 +22793,6 @@
   "bc5e609e39863e3a": "Show files",
   "533be4f69f276b65": "Hide code",
   "18ec09039de30878": "No branch",
-  "b761681a42deccbc": "Contracts and schemas",
-  "b2ab22af2a8d3009": "Code",
-  "e5f0cfa6d7208f0c": "Tests",
-  "7f02082b87783778": "Docs",
-  "10739ca7d0d1a758": "Generated and mechanical",
   "c4660373c9585300": "Wrote the change brief",
   "29e9c2593274fdae": "Tried to write the change brief",
   "3125d457613f3080": "Left for you",
@@ -22819,5 +22813,9 @@
   "80eea8bf570080ab": "Review",
   "8f871100976a4ab5": ["Works in the worktree ", ["folder"]],
   "60b5787a33c53e24": ["Works in the project's own checkout, ", ["folder"]],
-  "8dd1af28f77c440a": "Reply"
+  "8dd1af28f77c440a": "Reply",
+  "f2662ec4e6884496": "Generated and mechanical",
+  "f1663f79f31c0449": "Word wrap",
+  "50a561aaef2bb096": "Copy contents",
+  "8fec8f07e780c7e8": "Save file"
 }

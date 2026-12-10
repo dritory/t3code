@@ -144,6 +144,7 @@ export function RightPanelSurfaceContent(props: {
             composerDraftTarget={props.composerDraftTarget}
             workspaceMutationId={props.workspaceRevision}
             visible={visible}
+            quiet={props.files.explorerElsewhere}
             lead={
               props.files.changeBrief ? (
                 <div className="flex max-h-[45%] min-h-0 shrink-0 flex-col overflow-y-auto border-b border-border px-2 py-2">

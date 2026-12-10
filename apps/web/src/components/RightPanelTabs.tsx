@@ -1760,7 +1760,7 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
                   );
                 })}
               </SortableTabList>
-              {props.open !== false && canAddSurface ? (
+              {props.open !== false && canAddSurface && !props.fill ? (
                 <Menu open={addSurfaceMenuOpen} onOpenChange={setAddSurfaceMenuOpen}>
                   <MenuTrigger
                     ref={addSurfaceTriggerRef}

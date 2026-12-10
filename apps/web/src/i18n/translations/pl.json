@@ -24706,7 +24706,6 @@
   "a994d4e4accede16": "Usunięto",
   "d1358a12d37ed061": "Zmodyfikowano",
   "5796d94c638231e7": "Zmieniono nazwę",
-  "0bbbc9421349e687": "Zmieniono w ostatniej turze",
   "e5a0963cb318a3ee": "Zmień rozmiar kolumny plików",
   "532425965dc6d52e": "Ten folder nie jest repozytorium Git.",
   "5a708c8019a8ea99": "Wczytywanie zmian…",
@@ -24721,11 +24720,6 @@
   "bc5e609e39863e3a": "Pokaż pliki",
   "533be4f69f276b65": "Ukryj kod",
   "18ec09039de30878": "Brak gałęzi",
-  "b761681a42deccbc": "Kontrakty i schematy",
-  "b2ab22af2a8d3009": "Kod",
-  "e5f0cfa6d7208f0c": "Testy",
-  "7f02082b87783778": "Dokumentacja",
-  "10739ca7d0d1a758": "Wygenerowane i mechaniczne",
   "c4660373c9585300": "Napisano opis zmiany",
   "29e9c2593274fdae": "Próbowano napisać opis zmiany",
   "3125d457613f3080": "Zostawione dla Ciebie",
@@ -24746,5 +24740,9 @@
   "80eea8bf570080ab": "Przegląd",
   "8f871100976a4ab5": ["Pracuje w worktree ", ["folder"]],
   "60b5787a33c53e24": ["Pracuje we własnym checkoucie projektu, ", ["folder"]],
-  "8dd1af28f77c440a": "Odpowiedz"
+  "8dd1af28f77c440a": "Odpowiedz",
+  "f2662ec4e6884496": "Wygenerowane i mechaniczne",
+  "f1663f79f31c0449": "Zawijanie wierszy",
+  "50a561aaef2bb096": "Kopiuj zawartość",
+  "8fec8f07e780c7e8": "Zapisz plik"
 }

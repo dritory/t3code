@@ -87,7 +87,14 @@ import type { ChatFileAttachment } from "~/types";
 import { isHostPath } from "@t3tools/shared/path";
 import { resolvePathLinkTarget } from "@t3tools/shared/fileLinks";
 import { Button } from "~/components/ui/button";
-import { Menu, MenuCheckboxItem, MenuPopup, MenuTrigger } from "~/components/ui/menu";
+import {
+  Menu,
+  MenuCheckboxItem,
+  MenuItem,
+  MenuPopup,
+  MenuSeparator,
+  MenuTrigger,
+} from "~/components/ui/menu";
 import { ScrollArea } from "~/components/ui/scroll-area";
 import { SharedTooltipTrigger } from "~/components/ui/shared-tooltip";
 import { stackedThreadToast, toastManager } from "~/components/ui/toast";
@@ -1591,6 +1598,8 @@ function FilePreviewPanelContent({
       explorerOpen,
       attachmentOpen: attachment !== undefined,
     });
+  // The code layout keeps a file's toolbar to its path and one menu.
+  const inCodeLayout = changeMarksRevision !== undefined;
   const [viewOptions, setViewOptions] = useLocalStorage(
     "t3code:file-view-options",
     DEFAULT_FILE_VIEW_OPTIONS,
@@ -1791,6 +1800,7 @@ function FilePreviewPanelContent({
     downloadFile && previewPath !== null && absolutePath !== null && !rendersOwnSave
       ? () => downloadFile(cwd, absolutePath)
       : null;
+  const foldsActions = inCodeLayout && showsRawText;
   const positionKey = useContext(PreviewPositionKey);
   const fileLineReveal = useFileLineReveal(relativePath, positionKey, revealLine, revealRequestId);
   // Mounting the file read under the workspace mutation id refetches it after each mutation.
@@ -1919,6 +1929,7 @@ function FilePreviewPanelContent({
             </div>
           </ScrollArea>
           {absolutePath &&
+          !inCodeLayout &&
           (environmentId === primaryEnvironmentId ||
             environmentId === hostEnvironmentId ||
             remoteOpenState.mode !== "local-exec") ? (
@@ -1933,7 +1944,7 @@ function FilePreviewPanelContent({
               fileManagerAction={fileManagerAction}
             />
           ) : null}
-          {showsRawText && changeMarksRevision !== undefined ? (
+          {showsRawText && inCodeLayout ? (
             <Menu>
               <SharedTooltipTrigger
                 render={
@@ -1966,10 +1977,28 @@ function FilePreviewPanelContent({
                     {viewOptionLabels[key]}
                   </MenuCheckboxItem>
                 ))}
+                <MenuCheckboxItem
+                  checked={wordWrap}
+                  closeOnClick={false}
+                  onCheckedChange={(checked) => setWordWrapOverride(checked)}
+                >
+                  <T>Word wrap</T>
+                </MenuCheckboxItem>
+                {copyableContents !== null || handleSave ? <MenuSeparator /> : null}
+                {copyableContents !== null && previewPath !== null ? (
+                  <MenuItem onClick={() => copyToClipboard(copyableContents, previewPath)}>
+                    <T>Copy contents</T>
+                  </MenuItem>
+                ) : null}
+                {handleSave ? (
+                  <MenuItem onClick={handleSave}>
+                    <T>Save file</T>
+                  </MenuItem>
+                ) : null}
               </MenuPopup>
             </Menu>
           ) : null}
-          {showsRawText ? (
+          {showsRawText && !inCodeLayout ? (
             <FileSurfaceAction
               label={wordWrap ? gt`Disable word wrap` : gt`Enable word wrap`}
               pressed={wordWrap}
@@ -2001,7 +2030,7 @@ function FilePreviewPanelContent({
               )}
             </FileSurfaceAction>
           ) : null}
-          {copyableContents !== null && previewPath !== null ? (
+          {copyableContents !== null && previewPath !== null && !foldsActions ? (
             <FileSurfaceAction
               label={isCopied ? gt`Copied` : gt`Copy contents`}
               onPress={() => copyToClipboard(copyableContents, previewPath)}
@@ -2027,7 +2056,7 @@ function FilePreviewPanelContent({
               <Globe2 className="size-3.5" />
             </FileSurfaceAction>
           ) : null}
-          {handleSave ? (
+          {handleSave && !foldsActions ? (
             <FileSurfaceAction label={gt`Save file`} onPress={handleSave}>
               <DownloadIcon className="size-3.5" />
             </FileSurfaceAction>

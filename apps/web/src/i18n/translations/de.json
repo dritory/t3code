@@ -23140,7 +23140,6 @@
   "a994d4e4accede16": "Gelöscht",
   "d1358a12d37ed061": "Geändert",
   "5796d94c638231e7": "Umbenannt",
-  "0bbbc9421349e687": "In der letzten Runde geändert",
   "e5a0963cb318a3ee": "Größe der Dateispalte ändern",
   "532425965dc6d52e": "Dieser Ordner ist kein Git-Repository.",
   "5a708c8019a8ea99": "Änderungen werden geladen…",
@@ -23155,11 +23154,6 @@
   "bc5e609e39863e3a": "Dateien anzeigen",
   "533be4f69f276b65": "Code ausblenden",
   "18ec09039de30878": "Kein Branch",
-  "b761681a42deccbc": "Verträge und Schemas",
-  "b2ab22af2a8d3009": "Code",
-  "e5f0cfa6d7208f0c": "Tests",
-  "7f02082b87783778": "Doku",
-  "10739ca7d0d1a758": "Generiert und mechanisch",
   "c4660373c9585300": "Änderungsübersicht geschrieben",
   "29e9c2593274fdae": "Versuchte, die Änderungsübersicht zu schreiben",
   "3125d457613f3080": "Für dich offen gelassen",
@@ -23180,5 +23174,9 @@
   "80eea8bf570080ab": "Review",
   "8f871100976a4ab5": ["Arbeitet im Worktree ", ["folder"]],
   "60b5787a33c53e24": ["Arbeitet im eigenen Checkout des Projekts, ", ["folder"]],
-  "8dd1af28f77c440a": "Antwort"
+  "8dd1af28f77c440a": "Antwort",
+  "f2662ec4e6884496": "Generiert und mechanisch",
+  "f1663f79f31c0449": "Zeilenumbruch",
+  "50a561aaef2bb096": "Inhalt kopieren",
+  "8fec8f07e780c7e8": "Datei speichern"
 }

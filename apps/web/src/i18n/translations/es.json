@@ -23065,7 +23065,6 @@
   "a994d4e4accede16": "Eliminado",
   "d1358a12d37ed061": "Modificado",
   "5796d94c638231e7": "Renombrado",
-  "0bbbc9421349e687": "Cambiado en el último turno",
   "e5a0963cb318a3ee": "Cambiar el tamaño de la columna de archivos",
   "532425965dc6d52e": "Esta carpeta no es un repositorio de Git.",
   "5a708c8019a8ea99": "Cargando cambios…",
@@ -23080,11 +23079,6 @@
   "bc5e609e39863e3a": "Mostrar archivos",
   "533be4f69f276b65": "Ocultar código",
   "18ec09039de30878": "Sin rama",
-  "b761681a42deccbc": "Contratos y esquemas",
-  "b2ab22af2a8d3009": "Código",
-  "e5f0cfa6d7208f0c": "Pruebas",
-  "7f02082b87783778": "Documentación",
-  "10739ca7d0d1a758": "Generados y mecánicos",
   "c4660373c9585300": "Escribió el resumen del cambio",
   "29e9c2593274fdae": "Intentó escribir el resumen del cambio",
   "3125d457613f3080": "Pendiente para ti",
@@ -23105,5 +23099,9 @@
   "80eea8bf570080ab": "Revisión",
   "8f871100976a4ab5": ["Trabaja en el worktree ", ["folder"]],
   "60b5787a33c53e24": ["Trabaja en la copia propia del proyecto, ", ["folder"]],
-  "8dd1af28f77c440a": "Responder"
+  "8dd1af28f77c440a": "Responder",
+  "f2662ec4e6884496": "Generados y mecánicos",
+  "f1663f79f31c0449": "Ajuste de línea",
+  "50a561aaef2bb096": "Copiar contenido",
+  "8fec8f07e780c7e8": "Guardar archivo"
 }

@@ -480,7 +480,6 @@ const EMPTY_AUTO_UPDATE_ENVIRONMENTS: ReadonlyArray<EnvironmentPresentation> = [
 const EMPTY_COMPOSER_BANNER_ITEMS: ReadonlyArray<ComposerBannerStackItem> = [];
 
 const EMPTY_PENDING_FILE_SURFACE_IDS: ReadonlySet<string> = new Set();
-const NO_TURN_FILES: ReadonlyArray<{ readonly path: string }> = [];
 // Only the code layout shows the files column, so the tree library stays out of the chat's chunk.
 const CodeRail = lazy(() => import("./code/CodeRail"));
 
@@ -3932,7 +3931,6 @@ export default function ChatView(props: ChatViewProps) {
           projectName={activeProject?.title ?? ""}
           workspaceMutationId={workspaceMutationId}
           workspaceRevision={workspaceRevision.revision}
-          latestTurnFiles={turnDiffSummaries.at(-1)?.files ?? NO_TURN_FILES}
           activeFilePath={
             activeRightPanelSurface?.kind === "file" &&
             activeRightPanelSurface.attachment === undefined
@@ -4695,18 +4693,11 @@ export default function ChatView(props: ChatViewProps) {
           {...(codeLayout && rightPanelOpen
             ? {
                 trailing: (
-                  <div className="flex shrink-0 items-center gap-1">
-                    <RightPanelMaximizeControl
-                      maximized={rightPanelMaximized}
-                      onToggle={toggleRightPanelMaximizedStable}
-                      shortcutLabel={rightPanelMaximizeShortcutLabel}
-                    />
-                    <PanelLayoutControls
-                      {...panelToggleControlProps}
-                      showThreadPanelControl={false}
-                      showTerminalControl={false}
-                    />
-                  </div>
+                  <PanelLayoutControls
+                    {...panelToggleControlProps}
+                    showThreadPanelControl={false}
+                    showTerminalControl={false}
+                  />
                 ),
               }
             : {})}

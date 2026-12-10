@@ -22914,7 +22914,6 @@
   "a994d4e4accede16": "Borttagen",
   "d1358a12d37ed061": "Ändrad",
   "5796d94c638231e7": "Omdöpt",
-  "0bbbc9421349e687": "Ändrad i senaste omgången",
   "e5a0963cb318a3ee": "Ändra storlek på filkolumnen",
   "532425965dc6d52e": "Den här mappen är inte ett Git-repo.",
   "5a708c8019a8ea99": "Läser in ändringar…",
@@ -22929,11 +22928,6 @@
   "bc5e609e39863e3a": "Visa filer",
   "533be4f69f276b65": "Dölj kod",
   "18ec09039de30878": "Ingen gren",
-  "b761681a42deccbc": "Kontrakt och scheman",
-  "b2ab22af2a8d3009": "Kod",
-  "e5f0cfa6d7208f0c": "Tester",
-  "7f02082b87783778": "Dokumentation",
-  "10739ca7d0d1a758": "Genererat och mekaniskt",
   "c4660373c9585300": "Skrev ändringsöversikten",
   "29e9c2593274fdae": "Försökte skriva ändringsöversikten",
   "3125d457613f3080": "Lämnat till dig",
@@ -22954,5 +22948,9 @@
   "80eea8bf570080ab": "Granskning",
   "8f871100976a4ab5": ["Arbetar i worktree ", ["folder"]],
   "60b5787a33c53e24": ["Arbetar i projektets egen utcheckning, ", ["folder"]],
-  "8dd1af28f77c440a": "Svar"
+  "8dd1af28f77c440a": "Svar",
+  "f2662ec4e6884496": "Genererat och mekaniskt",
+  "f1663f79f31c0449": "Radbrytning",
+  "50a561aaef2bb096": "Kopiera innehåll",
+  "8fec8f07e780c7e8": "Spara fil"
 }

@@ -283,6 +283,8 @@ interface DiffPanelProps {
   visible: boolean;
   /** Shown above the diff: the code layout puts the agent's brief of the change here. */
   lead?: ReactNode;
+  /** The code layout lists the files and their totals beside the panel, so the toolbar leaves them out. */
+  quiet?: boolean;
 }
 
 export default function DiffPanel({
@@ -291,6 +293,7 @@ export default function DiffPanel({
   workspaceMutationId,
   visible,
   lead,
+  quiet = false,
 }: DiffPanelProps) {
   const gt = useGT();
   const messages = useMessages();
@@ -1737,7 +1740,8 @@ export default function DiffPanel({
           headerCommitSha !== null && "gap-0",
         )}
       >
-        {codeViewFiles.length > 0 || (isGitSelection && selectedGitSource?.files?.length) ? (
+        {!quiet &&
+        (codeViewFiles.length > 0 || (isGitSelection && selectedGitSource?.files?.length)) ? (
           <span className={cn("contents", narrowHeaderHidden)}>
             <DiffStatLabel
               additions={diffLineStat.additions}
@@ -1864,7 +1868,7 @@ export default function DiffPanel({
             <FlaskConicalOffIcon className="size-3.5" />
           </SharedTooltipTrigger>
         )}
-        {diffFileKeys.length > 0 && (
+        {diffFileKeys.length > 0 && !quiet && (
           <SharedTooltipTrigger
             render={
               <Toggle
@@ -2099,7 +2103,7 @@ export default function DiffPanel({
                     }}
                   />
                 </div>
-                {fileTreeOpen ? (
+                {fileTreeOpen && !quiet ? (
                   <FileExplorerPane
                     resizable
                     storageKey="t3code:diff-file-tree-width"

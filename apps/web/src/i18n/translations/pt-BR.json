@@ -23081,7 +23081,6 @@
   "a994d4e4accede16": "Excluído",
   "d1358a12d37ed061": "Modificado",
   "5796d94c638231e7": "Renomeado",
-  "0bbbc9421349e687": "Alterado no último turno",
   "e5a0963cb318a3ee": "Redimensionar coluna de arquivos",
   "532425965dc6d52e": "Esta pasta não é um repositório Git.",
   "5a708c8019a8ea99": "Carregando alterações…",
@@ -23096,11 +23095,6 @@
   "bc5e609e39863e3a": "Mostrar arquivos",
   "533be4f69f276b65": "Ocultar código",
   "18ec09039de30878": "Sem branch",
-  "b761681a42deccbc": "Contratos e esquemas",
-  "b2ab22af2a8d3009": "Código",
-  "e5f0cfa6d7208f0c": "Testes",
-  "7f02082b87783778": "Documentação",
-  "10739ca7d0d1a758": "Gerados e mecânicos",
   "c4660373c9585300": "Escreveu o resumo da alteração",
   "29e9c2593274fdae": "Tentou escrever o resumo da alteração",
   "3125d457613f3080": "Deixado para você",
@@ -23121,5 +23115,9 @@
   "80eea8bf570080ab": "Revisão",
   "8f871100976a4ab5": ["Trabalha no worktree ", ["folder"]],
   "60b5787a33c53e24": ["Trabalha no checkout do próprio projeto, ", ["folder"]],
-  "8dd1af28f77c440a": "Resposta"
+  "8dd1af28f77c440a": "Resposta",
+  "f2662ec4e6884496": "Gerados e mecânicos",
+  "f1663f79f31c0449": "Quebra de linha",
+  "50a561aaef2bb096": "Copiar conteúdo",
+  "8fec8f07e780c7e8": "Salvar arquivo"
 }

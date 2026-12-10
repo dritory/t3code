@@ -37,8 +37,6 @@ interface CodeRailProps {
   readonly projectName: string;
   readonly workspaceMutationId: string | null;
   readonly workspaceRevision: string | null;
-  /** The files the latest turn changed, by path from the thread's folder. */
-  readonly latestTurnFiles: ReadonlyArray<{ readonly path: string }>;
   /** The open file tab's path, or null while another kind of surface is showing. */
   readonly activeFilePath: string | null;
   readonly activeFileRevealId: number;
@@ -68,18 +66,9 @@ function changeStatus(file: ReviewDiffFileStat): GitStatus {
   }
 }
 
-const STATUS_LETTER: Partial<Record<GitStatus, string>> = {
-  added: "A",
-  deleted: "D",
-  modified: "M",
-  renamed: "R",
-};
-
 const STATUS_CLASS: Partial<Record<GitStatus, string>> = {
   added: "text-diff-addition-foreground",
   deleted: "text-diff-deletion-foreground",
-  modified: "text-warning-foreground",
-  renamed: "text-info-foreground",
 };
 
 /**
@@ -126,14 +115,6 @@ const CodeRail = memo(function CodeRail(props: CodeRailProps) {
       .toSorted((a, b) => Number(b.attention === "read") - Number(a.attention === "read")),
   })).filter((entry) => entry.rows.length > 0);
   const grouped = groups.length > 1;
-  const groupLabel: Record<ChangeGroup, string> = {
-    interface: gt`Contracts and schemas`,
-    code: gt({ context: "group of changed source files" })`Code`,
-    test: gt({ context: "group of changed test files" })`Tests`,
-    docs: gt({ context: "group of changed documentation files" })`Docs`,
-    mechanical: gt`Generated and mechanical`,
-  };
-  const latestTurnPaths = new Set(props.latestTurnFiles.map((file) => file.path));
   const additions = changes.files.reduce((total, file) => total + file.additions, 0);
   const deletions = changes.files.reduce((total, file) => total + file.deletions, 0);
   const treeStatuses = rows.flatMap((row) =>
@@ -168,39 +149,36 @@ const CodeRail = memo(function CodeRail(props: CodeRailProps) {
         )}
       >
         <FilesColumnToggle shown onToggle={props.onHide} />
-        <h2 className="min-w-0 flex-1 truncate text-xs font-medium text-muted-foreground">
-          <T>Changes</T>
-        </h2>
-        {changes.files.length > 0 ? (
-          <DiffStatLabel
-            additions={additions}
-            deletions={deletions}
-            layout="inline"
-            className="text-2xs"
-          />
-        ) : null}
-      </div>
-      <div className="flex max-h-[45%] min-h-0 shrink-0 flex-col overflow-y-auto px-1.5 pb-2">
         <button
           type="button"
           aria-current={props.changesActive ? "true" : undefined}
           className={cn(
-            "flex h-7 shrink-0 items-center gap-2 rounded-md px-2 text-left text-xs outline-hidden hover:bg-foreground/7 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
+            "flex h-7 min-w-0 flex-1 items-center gap-2 rounded-md px-2 text-left text-xs outline-hidden [-webkit-app-region:no-drag] hover:bg-foreground/7 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
             props.changesActive && "bg-foreground/12",
           )}
           onClick={() => props.onShowChanges(null)}
         >
-          <span className="min-w-0 flex-1 truncate">
+          <span className="min-w-0 flex-1 truncate font-medium">
             <T>Review</T>
           </span>
-          <span className="text-muted-foreground tabular-nums">{changes.files.length}</span>
+          {changes.files.length > 0 ? (
+            <DiffStatLabel
+              additions={additions}
+              deletions={deletions}
+              layout="inline"
+              className="text-2xs"
+            />
+          ) : null}
         </button>
+      </div>
+      <div className="flex max-h-[45%] min-h-0 shrink-0 flex-col overflow-y-auto px-1.5 pb-2 empty:hidden">
         {groups.map(({ group, rows: groupRows }) => {
-          const isFolded = grouped && folded.has(group);
+          const headed = grouped && group === "mechanical";
+          const isFolded = headed && folded.has(group);
           const FoldIcon = isFolded ? ChevronRightIcon : ChevronDownIcon;
           return (
             <div key={group} className="flex shrink-0 flex-col">
-              {grouped ? (
+              {headed ? (
                 <button
                   type="button"
                   aria-expanded={!isFolded}
@@ -214,7 +192,9 @@ const CodeRail = memo(function CodeRail(props: CodeRailProps) {
                   }
                 >
                   <FoldIcon aria-hidden className="size-3 shrink-0" />
-                  <span className="min-w-0 flex-1 truncate">{groupLabel[group]}</span>
+                  <span className="min-w-0 flex-1 truncate">
+                    <T>Generated and mechanical</T>
+                  </span>
                   <span className="tabular-nums">{groupRows.length}</span>
                 </button>
               ) : null}
@@ -224,7 +204,6 @@ const CodeRail = memo(function CodeRail(props: CodeRailProps) {
                     const slash = file.path.lastIndexOf("/");
                     const name = slash === -1 ? file.path : file.path.slice(slash + 1);
                     const directory = slash === -1 ? "" : file.path.slice(0, slash);
-                    const touched = workspacePath !== null && latestTurnPaths.has(workspacePath);
                     return (
                       <button
                         key={`${file.previousPath ?? ""}\u0000${file.path}`}
@@ -241,20 +220,12 @@ const CodeRail = memo(function CodeRail(props: CodeRailProps) {
                             props.onOpenFile(workspacePath, "kept");
                         }}
                       >
-                        <span
-                          role="img"
-                          aria-label={statusLabel[status]}
-                          className={cn(
-                            "w-3 shrink-0 text-center font-mono text-3xs",
-                            STATUS_CLASS[status],
-                          )}
-                        >
-                          {STATUS_LETTER[status]}
-                        </span>
                         <PierreEntryIcon pathValue={file.path} kind="file" theme={theme} />
                         <span
+                          aria-label={`${name}, ${statusLabel[status] ?? ""}`}
                           className={cn(
                             "shrink-0 truncate",
+                            STATUS_CLASS[status],
                             status === "deleted" && "line-through",
                           )}
                         >
@@ -268,13 +239,6 @@ const CodeRail = memo(function CodeRail(props: CodeRailProps) {
                             role="img"
                             aria-label={gt`The agent says to read this closely`}
                             className="size-3 shrink-0 text-warning-foreground"
-                          />
-                        ) : null}
-                        {touched ? (
-                          <span
-                            role="img"
-                            aria-label={gt`Changed in the latest turn`}
-                            className="size-1.5 shrink-0 rounded-full bg-info"
                           />
                         ) : null}
                         <DiffStatLabel
