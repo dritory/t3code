@@ -1241,6 +1241,15 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
   const gt = useGT();
   const messages = useMessages();
   const focusedSurface = props.surfaces.find((surface) => surface.id === props.activeSurfaceId);
+  // The code layout picks Review and files in its files column, so they get no tab here.
+  const tabSurfaces = props.fill
+    ? props.surfaces.filter(
+        (surface) =>
+          surface.kind !== "diff" &&
+          surface.kind !== "files" &&
+          (surface.kind !== "file" || surface.attachment !== undefined),
+      )
+    : props.surfaces;
   const ownsDesktopTitleBar = isElectron && props.mode === "inline";
   // A filling panel has the chat column after it, so the window's trailing controls are not over its tab bar.
   const reachesTitleBarEnd = props.mode === "inline" && (!props.fill || props.maximized === true);
@@ -1707,12 +1716,12 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
             <div className="flex h-full w-max min-w-full items-center gap-1 in-data-dragging-selection:overflow-x-clip">
               <SortableTabList
                 key={props.selectionScope}
-                surfaces={props.surfaces}
+                surfaces={tabSurfaces}
                 selectedIds={selectedIds}
                 onClearSelection={clearSelection}
                 onMove={props.onMoveSurfaces}
               >
-                {props.surfaces.map((surface) => {
+                {tabSurfaces.map((surface) => {
                   const previewTabId = previewTabIdOf(surface, props.previewSessions);
                   const favicon = previewFaviconOf(
                     surface,

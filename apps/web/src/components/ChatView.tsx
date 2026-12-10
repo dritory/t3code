@@ -208,6 +208,7 @@ import {
   selectActiveRightPanelSurface,
   selectThreadPanelOpen,
   selectThreadRightPanelState,
+  setOneFileAtATime,
   useRightPanelStore,
 } from "../rightPanelStore";
 import { useDiffPanelSessionStore } from "../diffPanelStore";
@@ -2084,6 +2085,11 @@ export default function ChatView(props: ChatViewProps) {
       useRightPanelStore.getState().seedCodeLayout(activeThreadRef, diffAvailable);
     }
   }, [activeThreadRef, codeFolded, codeLayout, diffAvailable]);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the panel store lives outside React and opens files for callers that do not know the layout
+  useEffect(() => {
+    setOneFileAtATime(codeLayout);
+    return () => setOneFileAtATime(false);
+  }, [codeLayout]);
   const chatDocked = codeLayout && rightPanelOpen && !rightPanelMaximized;
   // A docked conversation sits at the window's end, so its header keeps the title bar's end.
   const inlineRightPanelOwnsTitleBar = rightPanelOpen && !shouldUsePlanSidebarSheet && !chatDocked;

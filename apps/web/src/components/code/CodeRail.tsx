@@ -204,20 +204,21 @@ const CodeRail = memo(function CodeRail(props: CodeRailProps) {
                     const slash = file.path.lastIndexOf("/");
                     const name = slash === -1 ? file.path : file.path.slice(slash + 1);
                     const directory = slash === -1 ? "" : file.path.slice(0, slash);
+                    const shown = workspacePath !== null && workspacePath === props.activeFilePath;
                     return (
                       <button
                         key={`${file.previousPath ?? ""}\u0000${file.path}`}
                         type="button"
-                        className="flex h-7 shrink-0 items-center gap-1.5 rounded-md px-2 text-left text-xs outline-hidden hover:bg-foreground/7 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+                        aria-current={shown ? "true" : undefined}
+                        className={cn(
+                          "flex h-7 shrink-0 items-center gap-1.5 rounded-md px-2 text-left text-xs outline-hidden hover:bg-foreground/7 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
+                          shown && "bg-foreground/12",
+                        )}
                         onClick={() => {
                           // The file itself, with its changed lines marked, reads better than its diff.
                           if (workspacePath !== null && status !== "deleted")
                             props.onOpenFile(workspacePath);
                           else props.onShowChanges(file.path);
-                        }}
-                        onDoubleClick={() => {
-                          if (workspacePath !== null && status !== "deleted")
-                            props.onOpenFile(workspacePath, "kept");
                         }}
                       >
                         <PierreEntryIcon pathValue={file.path} kind="file" theme={theme} />

@@ -41,6 +41,12 @@ export type PullRequestDetailTab = "summary" | "guide" | "timeline" | "code";
 
 export type FileTabMode = "preview" | "kept";
 
+// The code layout has no file tabs, so there a thread holds one workspace file at a time.
+let oneFileAtATime = false;
+export function setOneFileAtATime(value: boolean) {
+  oneFileAtATime = value;
+}
+
 export interface DeviceTabTarget {
   hostId: string;
   deviceId: string;
@@ -1215,10 +1221,15 @@ export const useRightPanelStore = create<RightPanelStoreState>()(
               return upsertSurface(current, singletonSurface("files"));
             }
             const relativePath = normalizeWorkspaceFilePath(requestedPath);
-            const withoutStandaloneExplorer = current.surfaces.filter(
-              (surface) => surface.kind !== "files",
-            );
             const surfaceId = `file:${relativePath}` as const;
+            const withoutStandaloneExplorer = current.surfaces.filter(
+              (surface) =>
+                surface.kind !== "files" &&
+                (!oneFileAtATime ||
+                  surface.kind !== "file" ||
+                  surface.attachment !== undefined ||
+                  surface.id === surfaceId),
+            );
             const existing = withoutStandaloneExplorer.find(
               (surface): surface is FileSurface =>
                 surface.id === surfaceId && surface.kind === "file",
