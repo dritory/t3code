@@ -23161,8 +23161,6 @@
   "e5f0cfa6d7208f0c": "Tests",
   "7f02082b87783778": "Doku",
   "10739ca7d0d1a758": "Generiert und mechanisch",
-  "0d47b757d58f9f35": "Entfernte Zeilen ausblenden",
-  "971de8a08e4ca4c2": "Entfernte Zeilen anzeigen",
   "c4660373c9585300": "Änderungsübersicht geschrieben",
   "29e9c2593274fdae": "Versuchte, die Änderungsübersicht zu schreiben",
   "3125d457613f3080": "Für dich offen gelassen",
@@ -23173,5 +23171,11 @@
   "f1293705de15e9a2": ["Geprüft durch: ", ["evidence"]],
   "e883a5a37770fb3c": "Nicht überprüft",
   "b12e19463c9ef07b": "Übersicht des Agenten",
-  "3e56834a0a7f7295": "Der Agent rät, dies genau zu lesen"
+  "3e56834a0a7f7295": "Der Agent rät, dies genau zu lesen",
+  "af7d8cab85638486": "Markierungen geänderter Zeilen",
+  "4971e2e2f466e569": "Entfernte Zeilen",
+  "e3eec6cd0b3bbb79": "Notizen des Agenten",
+  "9fee73fef652b246": "Kommentare",
+  "3dacb220c9efe17d": "Kommentarschaltfläche beim Überfahren",
+  "76292120c798553f": "In dieser Datei angezeigt"
 }

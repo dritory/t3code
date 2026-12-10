@@ -23197,8 +23197,6 @@
   "e5f0cfa6d7208f0c": "Tests",
   "7f02082b87783778": "Docs",
   "10739ca7d0d1a758": "Générés et mécaniques",
-  "0d47b757d58f9f35": "Masquer les lignes supprimées",
-  "971de8a08e4ca4c2": "Afficher les lignes supprimées",
   "c4660373c9585300": "Résumé du changement rédigé",
   "29e9c2593274fdae": "Tentative de rédaction du résumé du changement",
   "3125d457613f3080": "Laissé pour vous",
@@ -23209,5 +23207,11 @@
   "f1293705de15e9a2": ["Vérifié par : ", ["evidence"]],
   "e883a5a37770fb3c": "Non vérifié",
   "b12e19463c9ef07b": "Résumé de l'agent",
-  "3e56834a0a7f7295": "L'agent conseille de lire ceci attentivement"
+  "3e56834a0a7f7295": "L'agent conseille de lire ceci attentivement",
+  "af7d8cab85638486": "Marques des lignes modifiées",
+  "4971e2e2f466e569": "Lignes supprimées",
+  "e3eec6cd0b3bbb79": "Notes de l'agent",
+  "9fee73fef652b246": "Commentaires",
+  "3dacb220c9efe17d": "Bouton de commentaire au survol",
+  "76292120c798553f": "Affiché dans ce fichier"
 }

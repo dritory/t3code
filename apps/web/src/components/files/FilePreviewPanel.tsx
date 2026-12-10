@@ -52,7 +52,7 @@ import {
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
 import { mediaFileReference } from "@t3tools/client-runtime/media-reference";
-import { DiffIcon, FolderTree, Globe2, WrapTextIcon } from "lucide-react";
+import { FolderTree, Globe2, SlidersHorizontalIcon, WrapTextIcon } from "lucide-react";
 import * as Schema from "effect/Schema";
 import {
   lazy,
@@ -86,7 +86,10 @@ import { requestWorkspaceFocus } from "~/lib/workspaceFocus";
 import type { ChatFileAttachment } from "~/types";
 import { isHostPath } from "@t3tools/shared/path";
 import { resolvePathLinkTarget } from "@t3tools/shared/fileLinks";
+import { Button } from "~/components/ui/button";
+import { Menu, MenuCheckboxItem, MenuPopup, MenuTrigger } from "~/components/ui/menu";
 import { ScrollArea } from "~/components/ui/scroll-area";
+import { SharedTooltipTrigger } from "~/components/ui/shared-tooltip";
 import { stackedThreadToast, toastManager } from "~/components/ui/toast";
 import { type DraftId, useComposerDraftStore } from "~/composerDraftStore";
 import { buildFileReviewComment, type ReviewCommentContext } from "~/reviewCommentContext";
@@ -956,11 +959,30 @@ interface EditableFileSurfaceProps {
   removedLines?: ReadonlyArray<RemovedLines>;
   /** Leaves out the comment button that follows the pointer; a line number still starts a comment. */
   quietGutter?: boolean;
+  /** Leaves out the comments already written on the file; one being written still shows. */
+  hideComments?: boolean;
   /** Notes from the agent's brief that name a line of this file. */
   briefNotes?: ReadonlyArray<ChangeBriefNote>;
 }
 
 const NO_REMOVED_LINES: ReadonlyArray<RemovedLines> = [];
+
+/** What the code layout draws over an open file, each switched on its own. */
+const FileViewOptions = Schema.Struct({
+  marks: Schema.Boolean,
+  removed: Schema.Boolean,
+  notes: Schema.Boolean,
+  comments: Schema.Boolean,
+  commentButton: Schema.Boolean,
+});
+const DEFAULT_FILE_VIEW_OPTIONS: typeof FileViewOptions.Type = {
+  marks: true,
+  removed: true,
+  notes: true,
+  comments: true,
+  commentButton: false,
+};
+const FILE_VIEW_OPTION_KEYS = ["marks", "removed", "notes", "comments", "commentButton"] as const;
 const NO_BRIEF_NOTES: ReadonlyArray<ChangeBriefNote> = [];
 
 interface FileSelectionOverride {
@@ -984,6 +1006,7 @@ function EditableFileSurface({
   extraCss,
   removedLines = NO_REMOVED_LINES,
   quietGutter = false,
+  hideComments = false,
   briefNotes = NO_BRIEF_NOTES,
 }: EditableFileSurfaceProps) {
   const briefKindLabels = useBriefKindLabels();
@@ -1297,7 +1320,7 @@ function EditableFileSurface({
               const entries = promptFileCommentEntries(
                 annotation.metadata.entries,
                 promptCommentIds,
-              );
+              ).filter((entry) => !hideComments || entry.kind === "draft");
               if (entries.length === 0) return null;
               return (
                 <div className="py-1">
@@ -1551,11 +1574,18 @@ function FilePreviewPanelContent({
       explorerOpen,
       attachmentOpen: attachment !== undefined,
     });
-  const [showRemovedLines, setShowRemovedLines] = useLocalStorage(
-    "t3code:file-preview-removed-lines",
-    true,
-    Schema.Boolean,
+  const [viewOptions, setViewOptions] = useLocalStorage(
+    "t3code:file-view-options",
+    DEFAULT_FILE_VIEW_OPTIONS,
+    FileViewOptions,
   );
+  const viewOptionLabels: Record<keyof typeof DEFAULT_FILE_VIEW_OPTIONS, string> = {
+    marks: gt`Changed line marks`,
+    removed: gt`Removed lines`,
+    notes: gt`Agent's notes`,
+    comments: gt`Comments`,
+    commentButton: gt`Comment button on hover`,
+  };
   const [renderMarkdownPreferred, setRenderMarkdownPreferred] = useLocalStorage(
     RENDER_MARKDOWN_STORAGE_KEY,
     false,
@@ -1886,14 +1916,41 @@ function FilePreviewPanelContent({
               fileManagerAction={fileManagerAction}
             />
           ) : null}
-          {showsRawText && changeMarks.removed.length > 0 ? (
-            <FileSurfaceAction
-              label={showRemovedLines ? gt`Hide removed lines` : gt`Show removed lines`}
-              pressed={showRemovedLines}
-              onPress={() => setShowRemovedLines(!showRemovedLines)}
-            >
-              <DiffIcon className="size-3.5" />
-            </FileSurfaceAction>
+          {showsRawText && changeMarksRevision !== undefined ? (
+            <Menu>
+              <SharedTooltipTrigger
+                render={
+                  <MenuTrigger
+                    render={
+                      <Button
+                        type="button"
+                        className="shrink-0"
+                        variant="ghost"
+                        size="icon-sm"
+                        aria-label={gt`Shown in this file`}
+                      />
+                    }
+                  />
+                }
+                label={gt`Shown in this file`}
+              >
+                <SlidersHorizontalIcon className="size-3.5" />
+              </SharedTooltipTrigger>
+              <MenuPopup align="end" side="bottom">
+                {FILE_VIEW_OPTION_KEYS.map((key) => (
+                  <MenuCheckboxItem
+                    key={key}
+                    checked={viewOptions[key]}
+                    closeOnClick={false}
+                    onCheckedChange={(checked) =>
+                      setViewOptions({ ...viewOptions, [key]: checked })
+                    }
+                  >
+                    {viewOptionLabels[key]}
+                  </MenuCheckboxItem>
+                ))}
+              </MenuPopup>
+            </Menu>
           ) : null}
           {showsRawText ? (
             <FileSurfaceAction
@@ -2196,10 +2253,11 @@ function FilePreviewPanelContent({
                   onPostRender={fileLineReveal("virtualizer")}
                   onPendingChange={handlePendingChange}
                   onEditorChange={handleEditorChangeStable}
-                  extraCss={changeMarks.css}
-                  removedLines={showRemovedLines ? changeMarks.removed : NO_REMOVED_LINES}
-                  quietGutter={changeMarksRevision !== undefined}
-                  briefNotes={briefNotes}
+                  extraCss={viewOptions.marks ? changeMarks.css : ""}
+                  removedLines={viewOptions.removed ? changeMarks.removed : NO_REMOVED_LINES}
+                  quietGutter={changeMarksRevision !== undefined && !viewOptions.commentButton}
+                  hideComments={changeMarksRevision !== undefined && !viewOptions.comments}
+                  briefNotes={viewOptions.notes ? briefNotes : NO_BRIEF_NOTES}
                 />
               </DiffWorkerPoolProvider>
             )

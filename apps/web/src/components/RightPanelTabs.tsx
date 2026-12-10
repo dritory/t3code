@@ -154,6 +154,8 @@ export interface RightPanelTabsProps {
   atMainStart?: boolean;
   /** A control shown before the tabs. */
   leading?: ReactNode;
+  /** Ends the tab bar, before the room kept for the window's own controls. */
+  trailing?: ReactNode;
   selectionScope?: string | null;
   surfaces: readonly RightPanelSurface[];
   environmentId: EnvironmentId | null;
@@ -1880,6 +1882,7 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
             </div>
           ) : null}
         </div>
+        {props.trailing}
         {props.layoutControls}
         {ownsDesktopTitleBar && reachesTitleBarEnd && !props.layoutControls ? (
           <span aria-hidden className="hidden w-24 shrink-0 wco:block" />

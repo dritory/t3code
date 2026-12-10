@@ -1,5 +1,6 @@
 import {
   PanelBottomIcon,
+  PanelLeftIcon,
   PanelRightIcon,
   SquareMenuIcon,
   Maximize2Icon,
@@ -13,7 +14,7 @@ import { requestWorkspaceContentFocus } from "~/lib/workspaceFocus";
 
 import type { ThreadPanelPresentation } from "../../rightPanelLayout";
 import { PopoverCreateHandle, PopoverTrigger } from "../ui/popover";
-import { useMobileSidebarSheetMounted } from "../ui/sidebar";
+import { useMobileSidebarSheetMounted, useSidebar } from "../ui/sidebar";
 import { Toggle } from "../ui/toggle";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { preloadThreadTerminalDrawer } from "../PersistentThreadTerminals";
@@ -38,6 +39,9 @@ export interface PanelLayoutControlsProps {
   rightPanelUnavailableLabel?: string;
   /** The right panel is the code layout's code, so its toggle is named for that. */
   codeLayout?: boolean;
+  /** The code layout's thread list is on the right, so its toggle ends this row beside it. */
+  showSidebarControl?: boolean;
+  sidebarShortcutLabel?: string | null;
   onToggleTerminal: () => void;
   onToggleThreadPanel: () => void;
   onToggleRightPanel: () => void;
@@ -59,11 +63,14 @@ export const PanelLayoutControls = memo(function PanelLayoutControls({
   rightPanelShortcutLabel,
   rightPanelUnavailableLabel,
   codeLayout = false,
+  showSidebarControl = false,
+  sidebarShortcutLabel = null,
   onToggleTerminal,
   onToggleThreadPanel,
   onToggleRightPanel,
 }: PanelLayoutControlsProps) {
   const gt = useGT();
+  const { open: sidebarOpen, toggleSidebar } = useSidebar();
   const closeFromPanelByPointer = useRef(false);
   const rightPanelToggleLabel = !codeLayout
     ? gt`Toggle right panel`
@@ -100,11 +107,53 @@ export const PanelLayoutControls = memo(function PanelLayoutControls({
     </SharedTooltipTrigger>
   );
 
+  const rightPanelControl = showRightPanelControl ? (
+    <SharedTooltipTrigger
+      render={<span className="flex shrink-0" />}
+      label={
+        rightPanelAvailable
+          ? rightPanelShortcutLabel
+            ? codeLayout
+              ? `${rightPanelToggleLabel} (${rightPanelShortcutLabel})`
+              : gt`Toggle right panel (${{ shortcut: rightPanelShortcutLabel }})`
+            : rightPanelToggleLabel
+          : (rightPanelUnavailableLabel ?? gt`Right panel is unavailable`)
+      }
+      side="bottom"
+    >
+      <Toggle
+        className="shrink-0 [-webkit-app-region:no-drag]"
+        pressed={rightPanelOpen}
+        onPointerDown={() => {
+          // The press moves focus onto this button, so read where it was first.
+          closeFromPanelByPointer.current =
+            rightPanelOpen &&
+            document.activeElement?.closest('[data-workspace-area="panel"]') != null;
+        }}
+        onPressedChange={(_pressed, { event }) => {
+          const isPointerClick = event instanceof MouseEvent && event.detail > 0;
+          const shouldFocusChat = isPointerClick && closeFromPanelByPointer.current;
+          closeFromPanelByPointer.current = false;
+          onToggleRightPanel();
+          if (shouldFocusChat) requestWorkspaceContentFocus();
+        }}
+        aria-label={rightPanelToggleLabel}
+        data-right-panel-toggle
+        variant="ghost"
+        size="sm"
+        disabled={!rightPanelAvailable}
+      >
+        {codeLayout ? <PanelLeftIcon className="size-4" /> : <PanelRightIcon className="size-4" />}
+      </Toggle>
+    </SharedTooltipTrigger>
+  ) : null;
+
   return (
     <div
       className="flex h-full shrink-0 items-center gap-1 [-webkit-app-region:no-drag]"
       data-panel-layout-controls
     >
+      {codeLayout ? rightPanelControl : null}
       {showThreadPanelControl ? threadPanelControl : null}
       {showTerminalControl ? (
         <SharedTooltipTrigger
@@ -133,45 +182,29 @@ export const PanelLayoutControls = memo(function PanelLayoutControls({
           </Toggle>
         </SharedTooltipTrigger>
       ) : null}
-      {showRightPanelControl ? (
+      {codeLayout ? null : rightPanelControl}
+      {showSidebarControl ? (
         <SharedTooltipTrigger
-          render={<span className="flex shrink-0" />}
+          render={
+            <Toggle
+              className="shrink-0 [-webkit-app-region:no-drag]"
+              pressed={sidebarOpen}
+              onPressedChange={toggleSidebar}
+              aria-label={gt`Toggle main sidebar`}
+              data-inline-sidebar-toggle
+              variant="ghost"
+              size="sm"
+            >
+              <PanelRightIcon className="size-4" />
+            </Toggle>
+          }
           label={
-            rightPanelAvailable
-              ? rightPanelShortcutLabel
-                ? codeLayout
-                  ? `${rightPanelToggleLabel} (${rightPanelShortcutLabel})`
-                  : gt`Toggle right panel (${{ shortcut: rightPanelShortcutLabel }})`
-                : rightPanelToggleLabel
-              : (rightPanelUnavailableLabel ?? gt`Right panel is unavailable`)
+            sidebarShortcutLabel
+              ? gt`Toggle main sidebar (${{ shortcut: sidebarShortcutLabel }})`
+              : gt`Toggle main sidebar`
           }
           side="bottom"
-        >
-          <Toggle
-            className="shrink-0 [-webkit-app-region:no-drag]"
-            pressed={rightPanelOpen}
-            onPointerDown={() => {
-              // The press moves focus onto this button, so read where it was first.
-              closeFromPanelByPointer.current =
-                rightPanelOpen &&
-                document.activeElement?.closest('[data-workspace-area="panel"]') != null;
-            }}
-            onPressedChange={(_pressed, { event }) => {
-              const isPointerClick = event instanceof MouseEvent && event.detail > 0;
-              const shouldFocusChat = isPointerClick && closeFromPanelByPointer.current;
-              closeFromPanelByPointer.current = false;
-              onToggleRightPanel();
-              if (shouldFocusChat) requestWorkspaceContentFocus();
-            }}
-            aria-label={rightPanelToggleLabel}
-            data-right-panel-toggle
-            variant="ghost"
-            size="sm"
-            disabled={!rightPanelAvailable}
-          >
-            <PanelRightIcon className="size-4" />
-          </Toggle>
-        </SharedTooltipTrigger>
+        />
       ) : null}
     </div>
   );

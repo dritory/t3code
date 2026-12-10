@@ -2,7 +2,7 @@ import type { GitStatus } from "@pierre/trees";
 import type { EnvironmentId, ReviewDiffFileStat, ScopedThreadRef } from "@t3tools/contracts";
 import { T, useGT } from "gt-react";
 import type { ChangeBrief } from "@t3tools/shared/changeBrief";
-import { ChevronDownIcon, ChevronRightIcon, EyeIcon, PanelLeftCloseIcon } from "lucide-react";
+import { ChevronDownIcon, ChevronRightIcon, EyeIcon } from "lucide-react";
 import { type CSSProperties, memo, useState } from "react";
 
 import { resolveDiffPathForWorkspace } from "~/diffFileActions";
@@ -14,9 +14,6 @@ import { workspaceAreaProps } from "~/lib/workspaceFocus";
 import type { FileTabMode } from "~/rightPanelStore";
 import { COLLAPSED_SIDEBAR_TITLEBAR_INSET_CLASS } from "~/workspaceTitlebar";
 
-import { Button } from "~/components/ui/button";
-import { SharedTooltipTrigger } from "~/components/ui/shared-tooltip";
-
 import { DiffStatLabel } from "../chat/DiffStatLabel";
 import { PierreEntryIcon } from "../chat/PierreEntryIcon";
 import FileBrowserPanel from "../files/FileBrowserPanel";
@@ -25,6 +22,7 @@ import { briefAttention, briefPathMatches } from "./changeBrief";
 import { ChangeBriefSection } from "./ChangeBriefNotes";
 import { CHANGE_GROUPS, type ChangeGroup, changeGroupOf } from "./changeGroups";
 import { CODE_RAIL_DEFAULT_WIDTH } from "./codeLayout";
+import { FilesColumnToggle } from "./FilesColumnToggle";
 import { useThreadChanges } from "./useThreadChanges";
 
 const CODE_RAIL_WIDTH_STORAGE_KEY = "t3code:code-rail-width";
@@ -162,11 +160,12 @@ const CodeRail = memo(function CodeRail(props: CodeRailProps) {
     >
       <div
         className={cn(
-          "flex h-[var(--workspace-topbar-height)] min-h-[var(--workspace-topbar-height)] shrink-0 items-center gap-2 pr-1.5 pl-3",
+          "flex h-[var(--workspace-topbar-height)] min-h-[var(--workspace-topbar-height)] shrink-0 items-center gap-2 pr-3 pl-2",
           isElectron && "drag-region",
           COLLAPSED_SIDEBAR_TITLEBAR_INSET_CLASS,
         )}
       >
+        <FilesColumnToggle shown onToggle={props.onHide} />
         <h2 className="min-w-0 flex-1 truncate text-xs font-medium text-muted-foreground">
           <T>Changes</T>
         </h2>
@@ -178,20 +177,6 @@ const CodeRail = memo(function CodeRail(props: CodeRailProps) {
             className="text-2xs"
           />
         ) : null}
-        <SharedTooltipTrigger
-          render={
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-xs"
-              aria-label={gt`Hide files`}
-              onClick={props.onHide}
-            />
-          }
-          label={gt`Hide files`}
-        >
-          <PanelLeftCloseIcon />
-        </SharedTooltipTrigger>
       </div>
       {props.brief ? (
         <div className="flex max-h-[35%] min-h-0 shrink-0 flex-col overflow-y-auto px-1.5">

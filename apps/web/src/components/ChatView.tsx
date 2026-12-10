@@ -436,7 +436,7 @@ import { ChatTerminalDrawers } from "./chat/ChatTerminalDrawers";
 import { RightPanelTerminalReconciler } from "./PersistentThreadTerminals";
 import { ChatColumn } from "./chat/ChatColumn";
 import { CODE_RAIL_DEFAULT_WIDTH } from "./code/codeLayout";
-import { ShowFilesButton } from "./code/ShowFilesButton";
+import { FilesColumnToggle } from "./code/FilesColumnToggle";
 import { ThreadContextLine } from "./code/ThreadContextLine";
 import { ChatRightPanel } from "./chat/ChatRightPanel";
 import type { RightPanelTabsHandle } from "./RightPanelTabs";
@@ -3860,6 +3860,7 @@ export default function ChatView(props: ChatViewProps) {
     onToggleThreadPanel: toggleThreadPanelStable,
     onToggleRightPanel: toggleRightPanelStable,
     codeLayout,
+    sidebarShortcutLabel: shortcutLabelForCommand(keybindings, "sidebar.toggle"),
   } satisfies PanelLayoutControlsProps;
   const rightPanelMaximizeShortcutLabel = shortcutLabelForCommand(
     keybindings,
@@ -3869,12 +3870,15 @@ export default function ChatView(props: ChatViewProps) {
     <PanelLayoutControls
       {...panelToggleControlProps}
       showThreadPanelControl={!inlineRightPanelOwnsTitleBar}
+      // Open code carries its own toggle on its tab bar, so only folded code is offered here.
+      showRightPanelControl={!codeLayout || !rightPanelOpen}
+      showSidebarControl={codeLayout}
     />
   );
   const threadPanelHeaderControl = <ThreadPanelHeaderControl {...panelToggleControlProps} />;
   const panelLayoutControls = (
     <WorkspaceTitlebarControls
-      showMaximizeControl={!shouldUsePlanSidebarSheet}
+      showMaximizeControl={!shouldUsePlanSidebarSheet && !codeLayout}
       rightPanelOpen={rightPanelOpen}
       animationsActive={panelAnimationsActive}
       maximized={rightPanelMaximized}
@@ -4669,7 +4673,29 @@ export default function ChatView(props: ChatViewProps) {
           fill={codeLayout}
           {...(codeLayout ? { atMainStart: codeRail === null } : {})}
           {...(codeLayout && codeRailHidden
-            ? { leading: <ShowFilesButton onShow={() => setCodeRailHidden(false)} /> }
+            ? {
+                leading: (
+                  <FilesColumnToggle shown={false} onToggle={() => setCodeRailHidden(false)} />
+                ),
+              }
+            : {})}
+          {...(codeLayout && rightPanelOpen
+            ? {
+                trailing: (
+                  <div className="flex shrink-0 items-center gap-1">
+                    <RightPanelMaximizeControl
+                      maximized={rightPanelMaximized}
+                      onToggle={toggleRightPanelMaximizedStable}
+                      shortcutLabel={rightPanelMaximizeShortcutLabel}
+                    />
+                    <PanelLayoutControls
+                      {...panelToggleControlProps}
+                      showThreadPanelControl={false}
+                      showTerminalControl={false}
+                    />
+                  </div>
+                ),
+              }
             : {})}
           workspaceLayoutElement={workspaceLayoutElement}
           widthStorageKey={`t3code:preview-panel-width:${activeThreadKey}`}

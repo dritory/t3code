@@ -24727,8 +24727,6 @@
   "e5f0cfa6d7208f0c": "Testy",
   "7f02082b87783778": "Dokumentacja",
   "10739ca7d0d1a758": "Wygenerowane i mechaniczne",
-  "0d47b757d58f9f35": "Ukryj usunięte wiersze",
-  "971de8a08e4ca4c2": "Pokaż usunięte wiersze",
   "c4660373c9585300": "Napisano opis zmiany",
   "29e9c2593274fdae": "Próbowano napisać opis zmiany",
   "3125d457613f3080": "Zostawione dla Ciebie",
@@ -24739,5 +24737,11 @@
   "f1293705de15e9a2": ["Sprawdzone przez: ", ["evidence"]],
   "e883a5a37770fb3c": "Niezweryfikowane",
   "b12e19463c9ef07b": "Opis od agenta",
-  "3e56834a0a7f7295": "Agent zaleca uważne przeczytanie"
+  "3e56834a0a7f7295": "Agent zaleca uważne przeczytanie",
+  "af7d8cab85638486": "Oznaczenia zmienionych wierszy",
+  "4971e2e2f466e569": "Usunięte wiersze",
+  "e3eec6cd0b3bbb79": "Notatki agenta",
+  "9fee73fef652b246": "Komentarze",
+  "3dacb220c9efe17d": "Przycisk komentarza po najechaniu",
+  "76292120c798553f": "Widoczne w tym pliku"
 }

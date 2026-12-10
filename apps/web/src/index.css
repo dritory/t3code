@@ -186,6 +186,20 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
   --workspace-native-controls-inset: 0px;
 }
 
+/* A thread in the code layout toggles its list from the panel toggles beside it, so nothing
+   floats over the leading corner there. Pages without those toggles, and ones laid over the
+   thread, keep the floating trigger. */
+[data-sidebar-side="right"]:has(
+    > [data-slot="sidebar-inset"]:not([inert]) [data-inline-sidebar-toggle]
+  )
+  [data-sidebar-control] {
+  display: none;
+}
+[data-sidebar-side="right"]
+  > [data-slot="sidebar-inset"]:not([inert]):has([data-inline-sidebar-toggle]) {
+  --workspace-titlebar-content-left: 0.5rem;
+}
+
 /* No trigger floats over a right-hand list's header, so its brand starts on the icon column. */
 [data-sidebar-side="right"] [data-slot="sidebar-container"] {
   --workspace-titlebar-content-left: calc(var(--sidebar-content-inset) + 0.5rem);

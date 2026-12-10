@@ -22935,8 +22935,6 @@
   "e5f0cfa6d7208f0c": "Tester",
   "7f02082b87783778": "Dokumentation",
   "10739ca7d0d1a758": "Genererat och mekaniskt",
-  "0d47b757d58f9f35": "Dölj borttagna rader",
-  "971de8a08e4ca4c2": "Visa borttagna rader",
   "c4660373c9585300": "Skrev ändringsöversikten",
   "29e9c2593274fdae": "Försökte skriva ändringsöversikten",
   "3125d457613f3080": "Lämnat till dig",
@@ -22947,5 +22945,11 @@
   "f1293705de15e9a2": ["Kontrollerat med: ", ["evidence"]],
   "e883a5a37770fb3c": "Inte verifierat",
   "b12e19463c9ef07b": "Agentens översikt",
-  "3e56834a0a7f7295": "Agenten säger att detta bör läsas noga"
+  "3e56834a0a7f7295": "Agenten säger att detta bör läsas noga",
+  "af7d8cab85638486": "Markeringar för ändrade rader",
+  "4971e2e2f466e569": "Borttagna rader",
+  "e3eec6cd0b3bbb79": "Agentens anteckningar",
+  "9fee73fef652b246": "Kommentarer",
+  "3dacb220c9efe17d": "Kommentarsknapp vid hovring",
+  "76292120c798553f": "Visas i den här filen"
 }

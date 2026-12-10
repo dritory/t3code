@@ -22800,8 +22800,6 @@
   "e5f0cfa6d7208f0c": "Tests",
   "7f02082b87783778": "Docs",
   "10739ca7d0d1a758": "Generated and mechanical",
-  "0d47b757d58f9f35": "Hide removed lines",
-  "971de8a08e4ca4c2": "Show removed lines",
   "c4660373c9585300": "Wrote the change brief",
   "29e9c2593274fdae": "Tried to write the change brief",
   "3125d457613f3080": "Left for you",
@@ -22812,5 +22810,11 @@
   "f1293705de15e9a2": ["Checked by: ", ["evidence"]],
   "e883a5a37770fb3c": "Not verified",
   "b12e19463c9ef07b": "Agent's brief",
-  "3e56834a0a7f7295": "The agent says to read this closely"
+  "3e56834a0a7f7295": "The agent says to read this closely",
+  "af7d8cab85638486": "Changed line marks",
+  "4971e2e2f466e569": "Removed lines",
+  "e3eec6cd0b3bbb79": "Agent's notes",
+  "9fee73fef652b246": "Comments",
+  "3dacb220c9efe17d": "Comment button on hover",
+  "76292120c798553f": "Shown in this file"
 }

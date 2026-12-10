@@ -23086,8 +23086,6 @@
   "e5f0cfa6d7208f0c": "Pruebas",
   "7f02082b87783778": "Documentación",
   "10739ca7d0d1a758": "Generados y mecánicos",
-  "0d47b757d58f9f35": "Ocultar líneas eliminadas",
-  "971de8a08e4ca4c2": "Mostrar líneas eliminadas",
   "c4660373c9585300": "Escribió el resumen del cambio",
   "29e9c2593274fdae": "Intentó escribir el resumen del cambio",
   "3125d457613f3080": "Pendiente para ti",
@@ -23098,5 +23096,11 @@
   "f1293705de15e9a2": ["Comprobado con: ", ["evidence"]],
   "e883a5a37770fb3c": "Sin verificar",
   "b12e19463c9ef07b": "Resumen del agente",
-  "3e56834a0a7f7295": "El agente recomienda leer esto con atención"
+  "3e56834a0a7f7295": "El agente recomienda leer esto con atención",
+  "af7d8cab85638486": "Marcas de líneas modificadas",
+  "4971e2e2f466e569": "Líneas eliminadas",
+  "e3eec6cd0b3bbb79": "Notas del agente",
+  "9fee73fef652b246": "Comentarios",
+  "3dacb220c9efe17d": "Botón de comentario al pasar el cursor",
+  "76292120c798553f": "Se muestra en este archivo"
 }
