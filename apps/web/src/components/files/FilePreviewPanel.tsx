@@ -1086,7 +1086,6 @@ function EditableFileSurface({
     removedLines.length === 0 && noteLines.length === 0
       ? lineAnnotations
       : [
-          ...lineAnnotations,
           ...removedLines.map((run) => ({
             lineNumber: clampLine(run.afterLine),
             metadata: { entries: [], removed: run.lines },
@@ -1098,6 +1097,8 @@ function EditableFileSurface({
               briefNotes: briefNotes.filter((note) => clampLine(note.line ?? 1) === lineNumber),
             },
           })),
+          // Last, so a comment sits under the note it answers.
+          ...lineAnnotations,
         ];
   const handleEditChange = ({
     file,
@@ -1325,7 +1326,7 @@ function EditableFileSurface({
                             )
                           }
                         >
-                          <T>Challenge</T>
+                          <T>Reply</T>
                         </Button>
                       </div>
                     ))}
