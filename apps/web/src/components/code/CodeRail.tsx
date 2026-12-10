@@ -18,8 +18,7 @@ import { DiffStatLabel } from "../chat/DiffStatLabel";
 import { PierreEntryIcon } from "../chat/PierreEntryIcon";
 import FileBrowserPanel from "../files/FileBrowserPanel";
 import { RightPanelResizeHandle } from "../preview/RightPanelResizeHandle";
-import { briefAttention, briefPathMatches } from "./changeBrief";
-import { ChangeBriefSection } from "./ChangeBriefNotes";
+import { briefAttention } from "./changeBrief";
 import { CHANGE_GROUPS, type ChangeGroup, changeGroupOf } from "./changeGroups";
 import { CODE_RAIL_DEFAULT_WIDTH } from "./codeLayout";
 import { FilesColumnToggle } from "./FilesColumnToggle";
@@ -45,7 +44,6 @@ interface CodeRailProps {
   readonly changesActive: boolean;
   /** The agent's latest account of its change, or null when it handed none in. */
   readonly brief: ChangeBrief | null;
-  readonly onOpenFileAtLine: (relativePath: string, line: number | undefined) => void;
   readonly onOpenFile: (relativePath: string, tabMode?: FileTabMode) => void;
   /** Shows the Changes diff, scrolled to `path` when one is given (named from the repository root). */
   readonly onShowChanges: (path: string | null) => void;
@@ -178,28 +176,7 @@ const CodeRail = memo(function CodeRail(props: CodeRailProps) {
           />
         ) : null}
       </div>
-      {props.brief ? (
-        <div className="flex max-h-[35%] min-h-0 shrink-0 flex-col overflow-y-auto px-1.5">
-          <ChangeBriefSection
-            brief={props.brief}
-            onOpenNote={(note) => {
-              const row = rows.find(
-                (candidate) =>
-                  note.path !== undefined &&
-                  briefPathMatches(note.path, [candidate.file.path, candidate.workspacePath]),
-              );
-              const path = row?.workspacePath ?? note.path;
-              if (path !== undefined && path !== null) props.onOpenFileAtLine(path, note.line);
-            }}
-          />
-        </div>
-      ) : null}
-      <div
-        className={cn(
-          "flex min-h-0 shrink-0 flex-col overflow-y-auto px-1.5 pb-2",
-          props.brief ? "max-h-[30%]" : "max-h-[45%]",
-        )}
-      >
+      <div className="flex max-h-[45%] min-h-0 shrink-0 flex-col overflow-y-auto px-1.5 pb-2">
         <button
           type="button"
           aria-current={props.changesActive ? "true" : undefined}
@@ -210,7 +187,7 @@ const CodeRail = memo(function CodeRail(props: CodeRailProps) {
           onClick={() => props.onShowChanges(null)}
         >
           <span className="min-w-0 flex-1 truncate">
-            <T>All changes</T>
+            <T>Review</T>
           </span>
           <span className="text-muted-foreground tabular-nums">{changes.files.length}</span>
         </button>

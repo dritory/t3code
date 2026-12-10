@@ -23067,7 +23067,6 @@
   "5796d94c638231e7": "Renombrado",
   "0bbbc9421349e687": "Cambiado en el último turno",
   "e5a0963cb318a3ee": "Cambiar el tamaño de la columna de archivos",
-  "da78facf6f32e306": "Todos los cambios",
   "532425965dc6d52e": "Esta carpeta no es un repositorio de Git.",
   "5a708c8019a8ea99": "Cargando cambios…",
   "ee82a4203b1564a9": "Aún no hay cambios en esta rama.",
@@ -23102,5 +23101,6 @@
   "e3eec6cd0b3bbb79": "Notas del agente",
   "9fee73fef652b246": "Comentarios",
   "3dacb220c9efe17d": "Botón de comentario al pasar el cursor",
-  "76292120c798553f": "Se muestra en este archivo"
+  "76292120c798553f": "Se muestra en este archivo",
+  "80eea8bf570080ab": "Revisión"
 }

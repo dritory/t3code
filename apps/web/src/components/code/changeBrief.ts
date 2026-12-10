@@ -24,10 +24,7 @@ const normalized = (path: string) => path.replace(/^\.\//, "").replace(/\\/g, "/
  * Whether a path the agent wrote names one of `candidates`. Agents write paths from the
  * repository root, from the thread's folder or in full, so a shared tail of whole segments counts.
  */
-export function briefPathMatches(
-  briefPath: string,
-  candidates: ReadonlyArray<string | null>,
-): boolean {
+function briefPathMatches(briefPath: string, candidates: ReadonlyArray<string | null>): boolean {
   const path = normalized(briefPath);
   return candidates.some((candidate) => {
     if (candidate === null || candidate === "") return false;

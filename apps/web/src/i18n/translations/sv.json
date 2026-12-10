@@ -22916,7 +22916,6 @@
   "5796d94c638231e7": "Omdöpt",
   "0bbbc9421349e687": "Ändrad i senaste omgången",
   "e5a0963cb318a3ee": "Ändra storlek på filkolumnen",
-  "da78facf6f32e306": "Alla ändringar",
   "532425965dc6d52e": "Den här mappen är inte ett Git-repo.",
   "5a708c8019a8ea99": "Läser in ändringar…",
   "ee82a4203b1564a9": "Inga ändringar på den här grenen ännu.",
@@ -22951,5 +22950,6 @@
   "e3eec6cd0b3bbb79": "Agentens anteckningar",
   "9fee73fef652b246": "Kommentarer",
   "3dacb220c9efe17d": "Kommentarsknapp vid hovring",
-  "76292120c798553f": "Visas i den här filen"
+  "76292120c798553f": "Visas i den här filen",
+  "80eea8bf570080ab": "Granskning"
 }

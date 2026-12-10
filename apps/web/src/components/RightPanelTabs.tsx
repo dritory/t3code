@@ -640,10 +640,12 @@ function surfaceTitle(
   sessions: Readonly<Record<string, PreviewSessionSnapshot>>,
   terminalLabelsById: ReadonlyMap<string, string>,
   resolve: MessageResolver = m,
+  codeLayout = false,
 ): string {
   switch (surface.kind) {
     case "diff":
-      return resolve(msg("Diff"));
+      // The code layout reads a file's change in the file, so this tab is the overview.
+      return codeLayout ? resolve(msg("Review")) : resolve(msg("Diff"));
     case "files":
       return resolve(msg("Files"));
     case "file":
@@ -1649,6 +1651,7 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
                 props.previewSessions,
                 props.terminalLabelsById,
                 messages,
+                props.fill,
               ),
             }}`
           : gt`Workspace panel`
@@ -1730,6 +1733,7 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
                         props.previewSessions,
                         props.terminalLabelsById,
                         messages,
+                        props.fill,
                       )}
                       audio={tabAudioState(
                         previewTabId ? (props.desktopByTabId[previewTabId] ?? null) : null,

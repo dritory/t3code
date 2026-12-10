@@ -23083,7 +23083,6 @@
   "5796d94c638231e7": "Renomeado",
   "0bbbc9421349e687": "Alterado no último turno",
   "e5a0963cb318a3ee": "Redimensionar coluna de arquivos",
-  "da78facf6f32e306": "Todas as alterações",
   "532425965dc6d52e": "Esta pasta não é um repositório Git.",
   "5a708c8019a8ea99": "Carregando alterações…",
   "ee82a4203b1564a9": "Ainda não há alterações nesta branch.",
@@ -23118,5 +23117,6 @@
   "e3eec6cd0b3bbb79": "Notas do agente",
   "9fee73fef652b246": "Comentários",
   "3dacb220c9efe17d": "Botão de comentário ao passar o cursor",
-  "76292120c798553f": "Exibido neste arquivo"
+  "76292120c798553f": "Exibido neste arquivo",
+  "80eea8bf570080ab": "Revisão"
 }

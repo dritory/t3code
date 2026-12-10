@@ -23142,7 +23142,6 @@
   "5796d94c638231e7": "Umbenannt",
   "0bbbc9421349e687": "In der letzten Runde geändert",
   "e5a0963cb318a3ee": "Größe der Dateispalte ändern",
-  "da78facf6f32e306": "Alle Änderungen",
   "532425965dc6d52e": "Dieser Ordner ist kein Git-Repository.",
   "5a708c8019a8ea99": "Änderungen werden geladen…",
   "ee82a4203b1564a9": "Auf diesem Branch gibt es noch keine Änderungen.",
@@ -23177,5 +23176,6 @@
   "e3eec6cd0b3bbb79": "Notizen des Agenten",
   "9fee73fef652b246": "Kommentare",
   "3dacb220c9efe17d": "Kommentarschaltfläche beim Überfahren",
-  "76292120c798553f": "In dieser Datei angezeigt"
+  "76292120c798553f": "In dieser Datei angezeigt",
+  "80eea8bf570080ab": "Review"
 }

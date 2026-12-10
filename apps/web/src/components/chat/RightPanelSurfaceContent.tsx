@@ -1,4 +1,6 @@
 import type { ChangeBrief } from "@t3tools/shared/changeBrief";
+
+import { ChangeBriefSection } from "../code/ChangeBriefNotes";
 import { useGT } from "gt-react";
 import type {
   EditorId,
@@ -76,6 +78,7 @@ interface RightPanelFileProps {
   readonly changeMarksRevision: string | null | undefined;
   /** The agent's latest brief, whose notes show inside the file they are about. */
   readonly changeBrief: ChangeBrief | null;
+  readonly onOpenFileAtLine: (relativePath: string, line: number | undefined) => void;
   readonly availableEditors: ReadonlyArray<EditorId>;
   readonly pendingSurfaceIds: ReadonlySet<string>;
   readonly onOpenFile: (relativePath: string, tabMode?: FileTabMode) => void;
@@ -141,6 +144,19 @@ export function RightPanelSurfaceContent(props: {
             composerDraftTarget={props.composerDraftTarget}
             workspaceMutationId={props.workspaceRevision}
             visible={visible}
+            lead={
+              props.files.changeBrief ? (
+                <div className="flex max-h-[45%] min-h-0 shrink-0 flex-col overflow-y-auto border-b border-border px-2 py-2">
+                  <ChangeBriefSection
+                    brief={props.files.changeBrief}
+                    onOpenNote={(note) => {
+                      if (note.path !== undefined)
+                        props.files.onOpenFileAtLine(note.path, note.line);
+                    }}
+                  />
+                </div>
+              ) : null
+            }
           />
         </Suspense>
       );

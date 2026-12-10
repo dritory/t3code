@@ -22781,7 +22781,6 @@
   "5796d94c638231e7": "Renamed",
   "0bbbc9421349e687": "Changed in the latest turn",
   "e5a0963cb318a3ee": "Resize files column",
-  "da78facf6f32e306": "All changes",
   "532425965dc6d52e": "This folder is not a Git repository.",
   "5a708c8019a8ea99": "Loading changes…",
   "ee82a4203b1564a9": "No changes on this branch yet.",
@@ -22816,5 +22815,6 @@
   "e3eec6cd0b3bbb79": "Agent's notes",
   "9fee73fef652b246": "Comments",
   "3dacb220c9efe17d": "Comment button on hover",
-  "76292120c798553f": "Shown in this file"
+  "76292120c798553f": "Shown in this file",
+  "80eea8bf570080ab": "Review"
 }

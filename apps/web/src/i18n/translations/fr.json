@@ -23178,7 +23178,6 @@
   "5796d94c638231e7": "Renommé",
   "0bbbc9421349e687": "Modifié lors du dernier tour",
   "e5a0963cb318a3ee": "Redimensionner la colonne des fichiers",
-  "da78facf6f32e306": "Toutes les modifications",
   "532425965dc6d52e": "Ce dossier n'est pas un dépôt Git.",
   "5a708c8019a8ea99": "Chargement des modifications…",
   "ee82a4203b1564a9": "Aucune modification sur cette branche pour l'instant.",
@@ -23213,5 +23212,6 @@
   "e3eec6cd0b3bbb79": "Notes de l'agent",
   "9fee73fef652b246": "Commentaires",
   "3dacb220c9efe17d": "Bouton de commentaire au survol",
-  "76292120c798553f": "Affiché dans ce fichier"
+  "76292120c798553f": "Affiché dans ce fichier",
+  "80eea8bf570080ab": "Revue"
 }

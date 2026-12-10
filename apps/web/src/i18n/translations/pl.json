@@ -24708,7 +24708,6 @@
   "5796d94c638231e7": "Zmieniono nazwę",
   "0bbbc9421349e687": "Zmieniono w ostatniej turze",
   "e5a0963cb318a3ee": "Zmień rozmiar kolumny plików",
-  "da78facf6f32e306": "Wszystkie zmiany",
   "532425965dc6d52e": "Ten folder nie jest repozytorium Git.",
   "5a708c8019a8ea99": "Wczytywanie zmian…",
   "ee82a4203b1564a9": "Na tej gałęzi nie ma jeszcze zmian.",
@@ -24743,5 +24742,6 @@
   "e3eec6cd0b3bbb79": "Notatki agenta",
   "9fee73fef652b246": "Komentarze",
   "3dacb220c9efe17d": "Przycisk komentarza po najechaniu",
-  "76292120c798553f": "Widoczne w tym pliku"
+  "76292120c798553f": "Widoczne w tym pliku",
+  "80eea8bf570080ab": "Przegląd"
 }

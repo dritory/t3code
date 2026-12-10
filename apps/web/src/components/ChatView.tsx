@@ -3837,6 +3837,7 @@ export default function ChatView(props: ChatViewProps) {
         explorerElsewhere: codeLayout,
         changeMarksRevision: codeLayout ? workspaceRevision.revision : undefined,
         changeBrief,
+        onOpenFileAtLine: openFileAtLineStable,
         availableEditors,
         pendingSurfaceIds: pendingFileSurfaceIds,
         onOpenFile: openFileSurfaceStable,
@@ -3936,7 +3937,6 @@ export default function ChatView(props: ChatViewProps) {
           }
           changesActive={activeRightPanelKind === "diff"}
           brief={changeBrief}
-          onOpenFileAtLine={openFileAtLineStable}
           onOpenFile={openFileSurfaceStable}
           onShowChanges={showChangesStable}
           onHide={hideCodeRailStable}
