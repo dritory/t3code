@@ -16,6 +16,7 @@ Set **Settings → Appearance → Thread layout** to **Code** (web and desktop, 
 - **Reply** on one of the agent's notes inside a file opens a comment under it with the note quoted, so your next message tells the agent exactly which note you answer.
 - While the thread has something running, the foot of the files column lists it: terminals with a live process and the local servers they started. Click a terminal to open it, or a server to open it in the browser panel.
 - The line under the chat title names the folder the thread works in next to its branch, in blue when that folder is the thread's own worktree.
+- The terminal opens under the code, at the code column's width. Hide the code and the same terminal, with its output, moves under the conversation.
 - Each column folds from its own header: the files column from its leading corner, the code from the end of its top bar, and the thread list from the end of the chat header.
 - The line under the conversation's title names the machine, the branch and the pull request. Click it for the full thread details.
 - A window too narrow for the columns keeps the chat layout.

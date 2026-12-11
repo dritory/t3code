@@ -434,6 +434,7 @@ import { useAtomQueryRunner } from "../state/use-atom-query-runner";
 import { observeResize } from "~/lib/observeResize";
 import { ThreadVisitWatermark } from "./chat/ThreadVisitWatermark";
 import { ChatTerminalDrawers } from "./chat/ChatTerminalDrawers";
+import { TerminalDockContent, TerminalDockSlot, useTerminalDock } from "./chat/TerminalDock";
 import { RightPanelTerminalReconciler } from "./PersistentThreadTerminals";
 import { ChatColumn } from "./chat/ChatColumn";
 import { CODE_RAIL_DEFAULT_WIDTH } from "./code/codeLayout";
@@ -2091,6 +2092,9 @@ export default function ChatView(props: ChatViewProps) {
     return () => setOneFileAtATime(false);
   }, [codeLayout]);
   const chatDocked = codeLayout && rightPanelOpen && !rightPanelMaximized;
+  // The code layout runs the terminal under the code, and hands it to the chat when the code folds.
+  const terminalDock = useTerminalDock();
+  const terminalUnderCode = codeLayout && rightPanelOpen;
   // A docked conversation sits at the window's end, so its header keeps the title bar's end.
   const inlineRightPanelOwnsTitleBar = rightPanelOpen && !shouldUsePlanSidebarSheet && !chatDocked;
   // Provider-native subagents cannot take messages; approvals and questions go to the top-level parent.
@@ -4662,19 +4666,23 @@ export default function ChatView(props: ChatViewProps) {
           </ThreadFindCanvas>
         </div>
 
+        {embedded ? null : <TerminalDockSlot host={terminalDock} active={!terminalUnderCode} />}
         {embedded ? null : (
-          <ChatTerminalDrawers
-            activeThreadKey={activeThreadKey}
-            activeTerminalOpen={Boolean(terminalUiState.terminalOpen)}
-            composerHeight={composerReservedHeight}
-            launchContext={activeTerminalLaunchContext ?? null}
-            splitShortcutLabel={splitTerminalShortcutLabel ?? undefined}
-            splitVerticalShortcutLabel={splitTerminalVerticalShortcutLabel ?? undefined}
-            newShortcutLabel={newTerminalShortcutLabel ?? undefined}
-            closeShortcutLabel={closeTerminalShortcutLabel ?? undefined}
-            keybindings={keybindings}
-            onAddTerminalContext={addTerminalContextToDraftStable}
-          />
+          <TerminalDockContent host={terminalDock}>
+            <ChatTerminalDrawers
+              activeThreadKey={activeThreadKey}
+              activeTerminalOpen={Boolean(terminalUiState.terminalOpen)}
+              // Under the code there is no message box to keep clear of.
+              composerHeight={terminalUnderCode ? 0 : composerReservedHeight}
+              launchContext={activeTerminalLaunchContext ?? null}
+              splitShortcutLabel={splitTerminalShortcutLabel ?? undefined}
+              splitVerticalShortcutLabel={splitTerminalVerticalShortcutLabel ?? undefined}
+              newShortcutLabel={newTerminalShortcutLabel ?? undefined}
+              closeShortcutLabel={closeTerminalShortcutLabel ?? undefined}
+              keybindings={keybindings}
+              onAddTerminalContext={addTerminalContextToDraftStable}
+            />
+          </TerminalDockContent>
         )}
         {activeThreadRef && !embedded ? (
           <RightPanelTerminalReconciler threadRef={activeThreadRef} />
@@ -4686,6 +4694,9 @@ export default function ChatView(props: ChatViewProps) {
           ref={rightPanelTabsRef}
           sheet={shouldUsePlanSidebarSheet}
           fill={codeLayout}
+          {...(terminalUnderCode
+            ? { footer: <TerminalDockSlot host={terminalDock} active /> }
+            : {})}
           {...(codeLayout ? { atMainStart: codeRail === null } : {})}
           {...(codeLayout && codeRailHidden
             ? {

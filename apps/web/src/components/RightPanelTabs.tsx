@@ -155,6 +155,8 @@ export interface RightPanelTabsProps {
   atMainStart?: boolean;
   /** A control shown before the tabs. */
   leading?: ReactNode;
+  /** Sits under the surface, inside the panel: the code layout's terminal. */
+  footer?: ReactNode;
   /** Ends the tab bar, before the room kept for the window's own controls. */
   selectionScope?: string | null;
   surfaces: readonly RightPanelSurface[];
@@ -1943,6 +1945,7 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
           </CodeTopBarSlotContext>
         )}
       </div>
+      {props.footer}
     </PreviewPanelShell>
   );
 }
