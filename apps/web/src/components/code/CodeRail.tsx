@@ -2,20 +2,12 @@ import type { GitStatus } from "@pierre/trees";
 import type { EnvironmentId, ReviewDiffFileStat, ScopedThreadRef } from "@t3tools/contracts";
 import { T, useGT } from "gt-react";
 import type { ChangeBrief } from "@t3tools/shared/changeBrief";
-import {
-  ChevronDownIcon,
-  ChevronRightIcon,
-  EyeIcon,
-  FileDiffIcon,
-  FilesIcon,
-  GitCommitHorizontalIcon,
-} from "lucide-react";
+import { ChevronDownIcon, ChevronRightIcon, EyeIcon } from "lucide-react";
 import { Schema } from "effect";
 import { type CSSProperties, memo, useState } from "react";
 
-import { SharedTooltipTrigger } from "~/components/ui/shared-tooltip";
-import { Toggle, ToggleGroup } from "~/components/ui/toggle-group";
 import { resolveDiffPathForWorkspace } from "~/diffFileActions";
+import { selectThreadDiffPanelSelection, useDiffPanelStore } from "~/diffPanelStore";
 import { useLocalStorage } from "~/hooks/useLocalStorage";
 import { isElectron } from "~/env";
 import { RESIZABLE_WIDTH_PROPERTY, useResizableWidth } from "~/hooks/useResizableWidth";
@@ -42,11 +34,6 @@ const CODE_RAIL_MIN_WIDTH = 220;
 const RAIL_VIEW_STORAGE_KEY = "t3code:code-rail-view";
 const RAIL_VIEWS = ["changes", "files", "commits"] as const;
 const RailView = Schema.Literals(RAIL_VIEWS);
-const RAIL_VIEW_ICONS = {
-  changes: FileDiffIcon,
-  files: FilesIcon,
-  commits: GitCommitHorizontalIcon,
-};
 const CODE_RAIL_MAX_WIDTH = 480;
 
 interface CodeRailProps {
@@ -132,6 +119,11 @@ const CodeRail = memo(function CodeRail(props: CodeRailProps) {
     files: gt`Files`,
     commits: gt`Commits`,
   };
+  // The diff also shows single commits, which are not the review of the whole branch.
+  const reviewShown =
+    useDiffPanelStore(
+      (state) => selectThreadDiffPanelSelection(state.byThreadKey, props.threadRef).kind,
+    ) === "branch" && props.changesActive;
   const [view, setView] = useLocalStorage(RAIL_VIEW_STORAGE_KEY, "changes", RailView);
   const [folded, setFolded] = useState<ReadonlySet<ChangeGroup>>(() => new Set(["mechanical"]));
   const groups = CHANGE_GROUPS.map((group) => ({
@@ -175,40 +167,41 @@ const CodeRail = memo(function CodeRail(props: CodeRailProps) {
         )}
       >
         <FilesColumnToggle shown onToggle={props.onHide} />
-        <ToggleGroup
+        <div
+          role="tablist"
           aria-label={gt`Files column view`}
-          className="shrink-0 [-webkit-app-region:no-drag]"
-          variant="segmented"
-          value={[view]}
-          onValueChange={(value) => {
-            const next = RAIL_VIEWS.find((entry) => entry === value[0]);
-            if (next) setView(next);
-          }}
+          className="flex min-w-0 flex-1 items-center gap-0.5 [-webkit-app-region:no-drag]"
         >
-          {RAIL_VIEWS.map((entry) => {
-            const Icon = RAIL_VIEW_ICONS[entry];
-            return (
-              <SharedTooltipTrigger
-                key={entry}
-                render={<Toggle aria-label={viewLabels[entry]} value={entry} />}
-                label={viewLabels[entry]}
-                side="bottom"
-              >
-                <Icon className="size-3.5" />
-              </SharedTooltipTrigger>
-            );
-          })}
-        </ToggleGroup>
-        <span className="min-w-0 flex-1 truncate text-xs font-medium">{viewLabels[view]}</span>
+          {RAIL_VIEWS.map((entry) => (
+            <button
+              key={entry}
+              type="button"
+              role="tab"
+              aria-selected={view === entry}
+              className={cn(
+                "h-7 min-w-0 truncate rounded-md px-2 text-xs outline-hidden hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
+                view === entry ? "font-medium text-foreground" : "text-muted-foreground",
+              )}
+              onClick={() => setView(entry)}
+            >
+              {viewLabels[entry]}
+              {entry === "changes" && changes.files.length > 0 ? (
+                <span className="ml-1.5 font-normal text-muted-foreground tabular-nums">
+                  {changes.files.length}
+                </span>
+              ) : null}
+            </button>
+          ))}
+        </div>
       </div>
       {view === "changes" ? (
         <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-1.5 pb-2">
           <button
             type="button"
-            aria-current={props.changesActive ? "true" : undefined}
+            aria-current={reviewShown ? "true" : undefined}
             className={cn(
               "flex h-7 shrink-0 items-center gap-2 rounded-md px-2 text-left text-xs outline-hidden hover:bg-foreground/7 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
-              props.changesActive && "bg-foreground/12",
+              reviewShown && "bg-foreground/12",
             )}
             onClick={() => props.onShowChanges(null)}
           >
