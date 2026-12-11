@@ -436,6 +436,7 @@ import { ChatTerminalDrawers } from "./chat/ChatTerminalDrawers";
 import { TerminalDockContent, TerminalDockSlot, useTerminalDock } from "./chat/TerminalDock";
 import { RightPanelTerminalReconciler } from "./PersistentThreadTerminals";
 import { ChatColumn } from "./chat/ChatColumn";
+import { latestAgentEdit } from "./code/agentEdit";
 import { CODE_RAIL_DEFAULT_WIDTH } from "./code/codeLayout";
 import { FilesColumnToggle } from "./code/FilesColumnToggle";
 import { ThreadContextLine } from "./code/ThreadContextLine";
@@ -3946,6 +3947,13 @@ export default function ChatView(props: ChatViewProps) {
   } = activeThread;
   const detailsTaskList = embedded ? null : findLatestTaskList(serverProjection);
 
+  const agentEdit = codeLayout
+    ? latestAgentEdit(
+        serverProjection?.turnItems ?? EMPTY_TURN_ITEMS,
+        activeRunningTurnId,
+        activeWorkspaceRoot ?? undefined,
+      )
+    : null;
   const codeRail =
     codeLayout &&
     !codeRailHidden &&
@@ -3978,6 +3986,8 @@ export default function ChatView(props: ChatViewProps) {
           }
           changesActive={activeRightPanelKind === "diff"}
           brief={changeBrief}
+          agentEditId={agentEdit?.itemId ?? null}
+          agentEditPath={agentEdit?.path ?? null}
           onOpenFile={openFileSurfaceStable}
           onOpenFileAtLine={openFileAtLineStable}
           onShowChanges={showChangesStable}

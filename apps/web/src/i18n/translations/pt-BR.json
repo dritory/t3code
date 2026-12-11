@@ -23184,5 +23184,8 @@
     " arquivos são ignorados."
   ],
   "0e6082fa245364f5": "Lugar anterior que vale a pena ler",
-  "3417509f80093a52": "Próximo lugar que vale a pena ler"
+  "3417509f80093a52": "Próximo lugar que vale a pena ler",
+  "5d5d0b43f7c9d425": "Seguir o agente",
+  "884484be842d277d": "Seguir o agente: abre cada arquivo enquanto ele o edita.",
+  "7959e023ce265cd4": "O agente está editando este arquivo"
 }

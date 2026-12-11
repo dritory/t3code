@@ -22882,5 +22882,8 @@
     " files are passed over."
   ],
   "0e6082fa245364f5": "Previous place worth reading",
-  "3417509f80093a52": "Next place worth reading"
+  "3417509f80093a52": "Next place worth reading",
+  "5d5d0b43f7c9d425": "Follow the agent",
+  "884484be842d277d": "Follow the agent: open each file as it edits it.",
+  "7959e023ce265cd4": "The agent is editing this file"
 }

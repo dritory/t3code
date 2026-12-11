@@ -23279,5 +23279,8 @@
     " fichiers sont ignorés."
   ],
   "0e6082fa245364f5": "Endroit précédent à lire",
-  "3417509f80093a52": "Endroit suivant à lire"
+  "3417509f80093a52": "Endroit suivant à lire",
+  "5d5d0b43f7c9d425": "Suivre l'agent",
+  "884484be842d277d": "Suivre l'agent : ouvre chaque fichier pendant qu'il le modifie.",
+  "7959e023ce265cd4": "L'agent modifie ce fichier"
 }
