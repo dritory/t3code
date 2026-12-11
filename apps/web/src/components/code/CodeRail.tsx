@@ -2,10 +2,18 @@ import type { GitStatus } from "@pierre/trees";
 import type { EnvironmentId, ReviewDiffFileStat, ScopedThreadRef } from "@t3tools/contracts";
 import { T, useGT } from "gt-react";
 import type { ChangeBrief } from "@t3tools/shared/changeBrief";
-import { ChevronDownIcon, ChevronRightIcon, EyeIcon } from "lucide-react";
+import {
+  ChevronDownIcon,
+  ChevronRightIcon,
+  EyeIcon,
+  FileDiffIcon,
+  FilesIcon,
+  GitGraphIcon,
+} from "lucide-react";
 import { Schema } from "effect";
 import { type CSSProperties, memo, useState } from "react";
 
+import { SharedTooltipTrigger } from "~/components/ui/shared-tooltip";
 import { resolveDiffPathForWorkspace } from "~/diffFileActions";
 import { selectThreadDiffPanelSelection, useDiffPanelStore } from "~/diffPanelStore";
 import { useLocalStorage } from "~/hooks/useLocalStorage";
@@ -34,6 +42,11 @@ const CODE_RAIL_MIN_WIDTH = 220;
 const RAIL_VIEW_STORAGE_KEY = "t3code:code-rail-view";
 const RAIL_VIEWS = ["changes", "files", "commits"] as const;
 const RailView = Schema.Literals(RAIL_VIEWS);
+const RAIL_VIEW_ICONS = {
+  changes: FileDiffIcon,
+  files: FilesIcon,
+  commits: GitGraphIcon,
+};
 const CODE_RAIL_MAX_WIDTH = 480;
 
 interface CodeRailProps {
@@ -170,29 +183,46 @@ const CodeRail = memo(function CodeRail(props: CodeRailProps) {
         <div
           role="tablist"
           aria-label={gt`Files column view`}
-          className="flex min-w-0 flex-1 items-center gap-0.5 [-webkit-app-region:no-drag]"
+          className="flex shrink-0 items-center gap-0.5 [-webkit-app-region:no-drag]"
         >
-          {RAIL_VIEWS.map((entry) => (
-            <button
-              key={entry}
-              type="button"
-              role="tab"
-              aria-selected={view === entry}
-              className={cn(
-                "h-7 min-w-0 truncate rounded-md px-2 text-xs outline-hidden hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
-                view === entry ? "font-medium text-foreground" : "text-muted-foreground",
-              )}
-              onClick={() => setView(entry)}
-            >
-              {viewLabels[entry]}
-              {entry === "changes" && changes.files.length > 0 ? (
-                <span className="ml-1.5 font-normal text-muted-foreground tabular-nums">
-                  {changes.files.length}
-                </span>
-              ) : null}
-            </button>
-          ))}
+          {RAIL_VIEWS.map((entry) => {
+            const Icon = RAIL_VIEW_ICONS[entry];
+            return (
+              <SharedTooltipTrigger
+                key={entry}
+                render={
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={view === entry}
+                    aria-label={viewLabels[entry]}
+                    className={cn(
+                      "relative flex size-7 shrink-0 items-center justify-center rounded-md outline-hidden hover:bg-foreground/7 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
+                      view === entry
+                        ? "text-foreground after:absolute after:inset-x-1.5 after:bottom-0 after:h-0.5 after:rounded-full after:bg-foreground"
+                        : "text-muted-foreground",
+                    )}
+                    onClick={() => setView(entry)}
+                  />
+                }
+                label={viewLabels[entry]}
+                side="bottom"
+              >
+                <Icon aria-hidden className="size-4" />
+                {entry === "changes" && changes.files.length > 0 ? (
+                  <span className="absolute -top-0.5 -right-1 flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-primary px-1 text-2xs leading-none text-primary-foreground tabular-nums">
+                    {changes.files.length}
+                  </span>
+                ) : null}
+              </SharedTooltipTrigger>
+            );
+          })}
         </div>
+      </div>
+      <div className="flex h-7 shrink-0 items-center px-3.5 text-xs font-medium">
+        <span className="min-w-0 flex-1 truncate">
+          {view === "files" ? props.projectName : viewLabels[view]}
+        </span>
       </div>
       {view === "changes" ? (
         <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-1.5 pb-2">
