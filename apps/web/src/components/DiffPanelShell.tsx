@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { isElectron } from "~/env";
 import { cn } from "~/lib/utils";
 
+import { SurfaceSubheader } from "./code/CodeTopBarSlot";
 import { Skeleton } from "./ui/skeleton";
 
 export type DiffPanelMode = "inline" | "sheet" | "sidebar" | "embedded";
@@ -37,9 +38,12 @@ export function DiffPanelShell(props: {
       {shouldUseDragRegion ? (
         <div className={getDiffPanelHeaderRowClassName(props.mode)}>{props.header}</div>
       ) : (
-        <div className={getDiffPanelHeaderRowClassName(props.mode)} data-surface-subheader>
+        <SurfaceSubheader
+          className={getDiffPanelHeaderRowClassName(props.mode)}
+          slotClassName="@container/diff-header justify-between pl-1"
+        >
           {props.header}
-        </div>
+        </SurfaceSubheader>
       )}
       {props.children}
     </div>

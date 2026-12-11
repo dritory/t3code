@@ -119,6 +119,7 @@ import { DelimitedTablePreview } from "./DelimitedTablePreview";
 import { PreviewImage } from "./PreviewImage";
 import FileBrowserPanel from "./FileBrowserPanel";
 import { FileExplorerPane } from "./FileExplorerPane";
+import { SurfaceSubheader } from "../code/CodeTopBarSlot";
 import { FileBreadcrumbs } from "./FileBreadcrumbs";
 import { breadcrumbPathOf, retainedBreadcrumbTrail, trailChildOf } from "./filePath";
 import { ChunkedMarkdown } from "./ChunkedMarkdown";
@@ -1906,7 +1907,7 @@ function FilePreviewPanelContent({
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-background">
       {showsHeader ? (
-        <div className={FILE_SURFACE_SUBHEADER_CLASS} data-surface-subheader>
+        <SurfaceSubheader className={FILE_SURFACE_SUBHEADER_CLASS} slotClassName="pl-1">
           <ScrollArea
             radius="none"
             ref={breadcrumbRef}
@@ -2072,7 +2073,7 @@ function FilePreviewPanelContent({
               <FolderTree className="size-3.5" />
             </FileSurfaceAction>
           ) : null}
-        </div>
+        </SurfaceSubheader>
       ) : null}
       {relativePath && !attachment && !isHostFile && !canWriteFiles && !fileAccess.isPending ? (
         <div className="shrink-0 border-b px-3 py-1.5 text-2xs text-muted-foreground">

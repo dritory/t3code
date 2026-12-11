@@ -57,9 +57,16 @@ export const ReviewBranchCommitsResult = Schema.Struct({
       sha: Schema.String,
       subject: Schema.String,
       committedAt: Schema.String,
+      // Older servers omit the graph fields.
+      parents: Schema.optionalKey(Schema.Array(Schema.String)),
+      author: Schema.optionalKey(Schema.String),
+      /** Branches and tags that point at the commit, short names. */
+      refs: Schema.optionalKey(Schema.Array(Schema.String)),
     }),
   ),
   truncated: Schema.Boolean,
+  /** Where the branch left its base: the commit the listed history grows from. */
+  base: Schema.optionalKey(Schema.Struct({ sha: Schema.String, ref: Schema.String })),
 });
 export type ReviewBranchCommitsResult = typeof ReviewBranchCommitsResult.Type;
 

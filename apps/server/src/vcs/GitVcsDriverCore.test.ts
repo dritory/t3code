@@ -2465,6 +2465,9 @@ it.layer(layerTest)("GitVcsDriver core integration", (it) => {
           [result.commits[0]?.subject, result.commits[99]?.subject],
           ["feature 101", "feature 2"],
         );
+        assert.deepStrictEqual(result.commits[0]?.parents, [result.commits[1]!.sha]);
+        assert.deepStrictEqual(result.commits[0]?.refs, ["feature/commits"]);
+        assert.deepStrictEqual(result.base, { sha: parent, ref: initialBranch });
       }),
     );
 

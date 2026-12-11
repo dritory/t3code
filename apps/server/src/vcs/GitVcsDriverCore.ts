@@ -142,6 +142,7 @@ const ZERO_GIT_OID_PATTERN = /^0+$/;
 // Git's ident clean step (convert.c ident_to_git): `$Id:` up to the next `$` on the same line.
 const GIT_IDENT_KEYWORD = /\$Id:[^$\n]*\$/g;
 const REVIEW_BRANCH_COMMIT_LIMIT = 100;
+const REVIEW_COMMIT_REF_LIMIT = 8;
 const REVIEW_BRANCH_SUBJECT_LIMIT = 300;
 const truncateReviewSubject = (subject: string) =>
   subject.slice(
@@ -6216,7 +6217,7 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
       }
       return yield* reviewCommitError(cwd, "Could not resolve the current branch commit.");
     }
-    const { mergeBase } = yield* resolveReviewMergeBase(
+    const { baseRef, mergeBase } = yield* resolveReviewMergeBase(
       cwd,
       repository.currentBranch,
       input.baseRef,
@@ -6229,7 +6230,13 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
         "-z",
         "--no-notes",
         "--no-show-signature",
-        "--format=%H%x00%s%x00%cI",
+        // Topological order keeps a side branch's commits together, which a graph needs.
+        "--topo-order",
+        "--decorate=short",
+        "--decorate-refs=refs/heads/",
+        "--decorate-refs=refs/remotes/",
+        "--decorate-refs=refs/tags/",
+        "--format=%H%x00%s%x00%cI%x00%P%x00%an%x00%D",
         `--max-count=${REVIEW_BRANCH_COMMIT_LIMIT + 1}`,
         `${mergeBase}..HEAD`,
       ],
@@ -6243,24 +6250,48 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
     }
     const fields = result.stdout.split("\0");
     const completeFieldCount = fields.length - 1;
-    const commits: Array<{ sha: string; subject: string; committedAt: string }> = [];
+    const commits: Array<{
+      sha: string;
+      subject: string;
+      committedAt: string;
+      parents: ReadonlyArray<string>;
+      author: string;
+      refs: ReadonlyArray<string>;
+    }> = [];
     for (
       let index = 0;
-      index + 2 < completeFieldCount && commits.length <= REVIEW_BRANCH_COMMIT_LIMIT;
-      index += 3
+      index + 5 < completeFieldCount && commits.length <= REVIEW_BRANCH_COMMIT_LIMIT;
+      index += 6
     ) {
       const sha = fields[index];
       const subject = fields[index + 1];
       const committedAt = fields[index + 2];
+      const parents = fields[index + 3];
+      const author = fields[index + 4];
+      const decoration = fields[index + 5];
       if (
         !sha ||
         subject === undefined ||
         !committedAt ||
+        parents === undefined ||
+        author === undefined ||
+        decoration === undefined ||
         !/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/i.test(sha)
       ) {
         return yield* reviewCommitError(cwd, "Could not read branch commit metadata.");
       }
-      commits.push({ sha, subject: truncateReviewSubject(subject), committedAt });
+      commits.push({
+        sha,
+        subject: truncateReviewSubject(subject),
+        committedAt,
+        parents: parents.split(" ").filter((parent) => parent.length > 0),
+        author: truncateReviewSubject(author),
+        refs: decoration
+          .split(", ")
+          .map((name) => name.replace(/^HEAD -> /, "").replace(/^tag: /, ""))
+          .filter((name) => name.length > 0 && name !== "HEAD" && !name.endsWith("/HEAD"))
+          .slice(0, REVIEW_COMMIT_REF_LIMIT),
+      });
     }
     if (result.stdoutTruncated && commits.length === 0) {
       return yield* reviewCommitError(cwd, "Branch commit metadata exceeds the response limit.");
@@ -6268,6 +6299,7 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
     return {
       commits: commits.slice(0, REVIEW_BRANCH_COMMIT_LIMIT),
       truncated: result.stdoutTruncated || commits.length > REVIEW_BRANCH_COMMIT_LIMIT,
+      ...(baseRef === null ? {} : { base: { sha: mergeBase, ref: baseRef } }),
     };
   });
 

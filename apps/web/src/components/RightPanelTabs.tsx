@@ -1,4 +1,5 @@
 import { msg, T, useGT, useMessages } from "gt-react";
+import { CodeTopBarSlotContext } from "./code/CodeTopBarSlot";
 import { contextMenuSourceOf } from "../contextMenuSource";
 import {
   preloadPullRequestDetailPanel,
@@ -155,7 +156,6 @@ export interface RightPanelTabsProps {
   /** A control shown before the tabs. */
   leading?: ReactNode;
   /** Ends the tab bar, before the room kept for the window's own controls. */
-  trailing?: ReactNode;
   selectionScope?: string | null;
   surfaces: readonly RightPanelSurface[];
   environmentId: EnvironmentId | null;
@@ -1250,6 +1250,9 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
           (surface.kind !== "file" || surface.attachment !== undefined),
       )
     : props.surfaces;
+  // With no tabs to show, the bar holds the header of the review or the file under it.
+  const tabless = props.fill === true && tabSurfaces.length === 0;
+  const [topBarSlot, setTopBarSlot] = useState<HTMLElement | null>(null);
   const ownsDesktopTitleBar = isElectron && props.mode === "inline";
   // A filling panel has the chat column after it, so the window's trailing controls are not over its tab bar.
   const reachesTitleBarEnd = props.mode === "inline" && (!props.fill || props.maximized === true);
@@ -1696,7 +1699,11 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
         data-right-panel-tabbar
       >
         {props.leading}
-        <div ref={attachTabStrip} className="flex h-full min-w-0 flex-1 items-center gap-1">
+        {tabless ? <div ref={setTopBarSlot} className="flex h-full min-w-0 flex-1" /> : null}
+        <div
+          ref={attachTabStrip}
+          className={cn("flex h-full min-w-0 flex-1 items-center gap-1", tabless && "hidden")}
+        >
           <ScrollArea
             radius="none"
             hideScrollbars
@@ -1895,7 +1902,6 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
             </div>
           ) : null}
         </div>
-        {props.trailing}
         {props.layoutControls}
         {ownsDesktopTitleBar && reachesTitleBarEnd && !props.layoutControls ? (
           <span aria-hidden className="hidden w-24 shrink-0 wco:block" />
@@ -1932,7 +1938,9 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
             sideChatDisabledReason={props.sideChatDisabledReason ?? null}
           />
         ) : (
-          props.children
+          <CodeTopBarSlotContext value={tabless ? topBarSlot : null}>
+            {props.children}
+          </CodeTopBarSlotContext>
         )}
       </div>
     </PreviewPanelShell>

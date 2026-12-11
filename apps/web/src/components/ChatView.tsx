@@ -3883,8 +3883,6 @@ export default function ChatView(props: ChatViewProps) {
     <PanelLayoutControls
       {...panelToggleControlProps}
       showThreadPanelControl={!inlineRightPanelOwnsTitleBar}
-      // Open code carries its own toggle on its tab bar, so only folded code is offered here.
-      showRightPanelControl={!codeLayout || !rightPanelOpen}
       showSidebarControl={codeLayout}
     />
   );
@@ -4693,17 +4691,6 @@ export default function ChatView(props: ChatViewProps) {
             ? {
                 leading: (
                   <FilesColumnToggle shown={false} onToggle={() => setCodeRailHidden(false)} />
-                ),
-              }
-            : {})}
-          {...(codeLayout && rightPanelOpen
-            ? {
-                trailing: (
-                  <PanelLayoutControls
-                    {...panelToggleControlProps}
-                    showThreadPanelControl={false}
-                    showTerminalControl={false}
-                  />
                 ),
               }
             : {})}
