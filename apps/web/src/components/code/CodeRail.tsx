@@ -10,11 +10,10 @@ import {
   FileDiffIcon,
   FilesIcon,
   GitGraphIcon,
-  LocateFixedIcon,
   SearchIcon,
 } from "lucide-react";
 import { Schema } from "effect";
-import { type CSSProperties, memo, useEffect, useState } from "react";
+import { type CSSProperties, memo, useState } from "react";
 
 import { Button } from "~/components/ui/button";
 import { SharedTooltipTrigger } from "~/components/ui/shared-tooltip";
@@ -46,7 +45,6 @@ import { useThreadChanges } from "./useThreadChanges";
 const CODE_RAIL_WIDTH_STORAGE_KEY = "t3code:code-rail-width";
 const CODE_RAIL_MIN_WIDTH = 220;
 const RAIL_VIEW_STORAGE_KEY = "t3code:code-rail-view";
-const FOLLOW_STORAGE_KEY = "t3code:code-follow-agent";
 const RAIL_VIEWS = ["changes", "files", "search", "commits"] as const;
 const RailView = Schema.Literals(RAIL_VIEWS);
 const RAIL_VIEW_ICONS = {
@@ -72,7 +70,6 @@ interface CodeRailProps {
   /** The agent's latest account of its change, or null when it handed none in. */
   readonly brief: ChangeBrief | null;
   /** The running turn's latest file edit, or null between turns. */
-  readonly agentEditId: string | null;
   readonly agentEditPath: string | null;
   readonly onOpenFile: (relativePath: string, tabMode?: FileTabMode) => void;
   readonly onOpenFileAtLine: (relativePath: string, line: number) => void;
@@ -177,12 +174,6 @@ const CodeRail = memo(function CodeRail(props: CodeRailProps) {
     if (stop.line === undefined) props.onOpenFile(stop.path);
     else props.onOpenFileAtLine(stop.path, stop.line);
   };
-  const [follow, setFollow] = useLocalStorage(FOLLOW_STORAGE_KEY, false, Schema.Boolean);
-  const { agentEditId, agentEditPath, onOpenFile } = props;
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- follows the agent: each edit the running turn makes opens its file in the panel store
-  useEffect(() => {
-    if (follow && agentEditId !== null && agentEditPath !== null) onOpenFile(agentEditPath);
-  }, [follow, agentEditId, agentEditPath, onOpenFile]);
   const walkLabel =
     walk.skipped === 0
       ? gt`Steps through the places worth reading.`
@@ -265,26 +256,6 @@ const CodeRail = memo(function CodeRail(props: CodeRailProps) {
         <span className="min-w-0 flex-1 truncate">
           {view === "files" ? props.projectName : viewLabels[view]}
         </span>
-        {view === "changes" ? (
-          <SharedTooltipTrigger
-            render={
-              <button
-                type="button"
-                aria-pressed={follow}
-                aria-label={gt`Follow the agent`}
-                className={cn(
-                  "flex size-6 shrink-0 items-center justify-center rounded-md outline-hidden hover:bg-foreground/7 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
-                  follow ? "text-primary" : "text-muted-foreground hover:text-foreground",
-                )}
-                onClick={() => setFollow(!follow)}
-              />
-            }
-            label={gt`Follow the agent: open each file as it edits it.`}
-            side="bottom"
-          >
-            <LocateFixedIcon aria-hidden className="size-3.5" />
-          </SharedTooltipTrigger>
-        ) : null}
         {view === "changes" && walk.stops.length > 0 ? (
           <div data-review-walk className="flex shrink-0 items-center gap-0.5">
             <span className="pr-1 font-normal text-muted-foreground tabular-nums">

@@ -11,6 +11,7 @@ import { threadContextRecord } from "@t3tools/shared/composerContextReferences";
 import { T, useGT } from "gt-react";
 import { Trash2Icon, XIcon } from "lucide-react";
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 
 import { useClosedViewStore } from "../../closedViewStore";
 import { useComposerDraftStore } from "../../composerDraftStore";
@@ -52,8 +53,8 @@ export default function SideThreadPane(props: {
   readonly parentRef: ScopedThreadRef;
   readonly surface: ThreadSurface;
   readonly parentPanel: SideChatParentPanel;
-  /** The chat column's own tab names and closes the pane, so its header keeps only the actions. */
-  readonly tabbed?: boolean;
+  /** The chat column's tab row, which names and closes the pane and takes its actions too. */
+  readonly actionsSlot?: HTMLElement | null;
   readonly onClose: () => void;
 }) {
   const { parentRef, surface } = props;
@@ -160,56 +161,59 @@ export default function SideThreadPane(props: {
         ? thread.title
         : formatSubagentDisplayTitle(thread.title);
 
+  const actions = (
+    <>
+      <SharedTooltipTrigger
+        render={
+          <Button
+            variant="ghost"
+            size="xs"
+            aria-disabled={!canAddToChat || undefined}
+            onClick={addToChat}
+          >
+            <T>Add to chat</T>
+          </Button>
+        }
+        label={
+          canAddToChat
+            ? gt`Adds this side chat to the main thread's next message.`
+            : gt`Available after the first message.`
+        }
+        side="bottom"
+      />
+      <Button
+        variant="ghost"
+        size="icon-xs"
+        aria-label={gt`Delete side chat`}
+        disabled={!canOperate || shell === null || deleting}
+        onClick={() => void deleteSideChat()}
+      >
+        <Trash2Icon />
+      </Button>
+    </>
+  );
   return (
     <div
       data-side-chat-pane={threadId}
       data-testid="side-thread-pane"
       className="flex h-full min-h-0 flex-col"
     >
-      {isSideChat ? (
+      {!isSideChat ? null : props.actionsSlot === undefined ? (
         <div className="flex h-9 shrink-0 items-center gap-1 border-b border-border pr-1 pl-3">
-          <h2 className="min-w-0 flex-1 truncate text-xs font-medium">
-            {props.tabbed ? null : title}
-          </h2>
-          <SharedTooltipTrigger
-            render={
-              <Button
-                variant="ghost"
-                size="xs"
-                aria-disabled={!canAddToChat || undefined}
-                onClick={addToChat}
-              >
-                <T>Add to chat</T>
-              </Button>
-            }
-            label={
-              canAddToChat
-                ? gt`Adds this side chat to the main thread's next message.`
-                : gt`Available after the first message.`
-            }
-            side="bottom"
-          />
+          <h2 className="min-w-0 flex-1 truncate text-xs font-medium">{title}</h2>
+          {actions}
           <Button
             variant="ghost"
             size="icon-xs"
-            aria-label={gt`Delete side chat`}
-            disabled={!canOperate || shell === null || deleting}
-            onClick={() => void deleteSideChat()}
+            aria-label={gt`Close side chat`}
+            onClick={props.onClose}
           >
-            <Trash2Icon />
+            <XIcon />
           </Button>
-          {props.tabbed ? null : (
-            <Button
-              variant="ghost"
-              size="icon-xs"
-              aria-label={gt`Close side chat`}
-              onClick={props.onClose}
-            >
-              <XIcon />
-            </Button>
-          )}
         </div>
-      ) : null}
+      ) : props.actionsSlot === null ? null : (
+        createPortal(actions, props.actionsSlot)
+      )}
       {renderState === "missing" ? (
         <p className="p-3 text-xs text-muted-foreground">
           {isSideChat ? (

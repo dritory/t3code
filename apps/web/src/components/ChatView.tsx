@@ -437,6 +437,7 @@ import { TerminalDockContent, TerminalDockSlot, useTerminalDock } from "./chat/T
 import { RightPanelTerminalReconciler } from "./PersistentThreadTerminals";
 import { ChatColumn } from "./chat/ChatColumn";
 import { latestAgentEdit } from "./code/agentEdit";
+import { FollowAgentToggle } from "./code/FollowAgentToggle";
 import { CODE_RAIL_DEFAULT_WIDTH } from "./code/codeLayout";
 import { FilesColumnToggle } from "./code/FilesColumnToggle";
 import { ThreadContextLine } from "./code/ThreadContextLine";
@@ -2834,6 +2835,26 @@ export default function ChatView(props: ChatViewProps) {
     Schema.Boolean,
   );
   const hideCodeRailStable = useStableCallback(() => setCodeRailHidden(true));
+  const agentEdit = codeLayout
+    ? latestAgentEdit(
+        serverProjection?.turnItems ?? EMPTY_TURN_ITEMS,
+        activeRunningTurnId,
+        activeWorkspaceRoot ?? undefined,
+      )
+    : null;
+  const [conversationActionsSlot, setConversationActionsSlot] = useState<HTMLElement | null>(null);
+  const [followAgent, setFollowAgent] = useLocalStorage(
+    "t3code:code-follow-agent",
+    false,
+    Schema.Boolean,
+  );
+  const agentEditId = agentEdit?.itemId ?? null;
+  const agentEditPath = agentEdit?.path ?? null;
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- follows the agent: each edit the running turn makes opens its file in the panel store
+  useEffect(() => {
+    if (followAgent && agentEditId !== null && agentEditPath !== null)
+      openFileSurfaceStable(agentEditPath);
+  }, [followAgent, agentEditId, agentEditPath, openFileSurfaceStable]);
   const openRunningTerminal = (terminalId: string) => {
     if (activeThreadRef === null) return;
     const terminals = useTerminalUiStateStore.getState();
@@ -3947,13 +3968,6 @@ export default function ChatView(props: ChatViewProps) {
   } = activeThread;
   const detailsTaskList = embedded ? null : findLatestTaskList(serverProjection);
 
-  const agentEdit = codeLayout
-    ? latestAgentEdit(
-        serverProjection?.turnItems ?? EMPTY_TURN_ITEMS,
-        activeRunningTurnId,
-        activeWorkspaceRoot ?? undefined,
-      )
-    : null;
   const codeRail =
     codeLayout &&
     !codeRailHidden &&
@@ -3986,7 +4000,6 @@ export default function ChatView(props: ChatViewProps) {
           }
           changesActive={activeRightPanelKind === "diff"}
           brief={changeBrief}
-          agentEditId={agentEdit?.itemId ?? null}
           agentEditPath={agentEdit?.path ?? null}
           onOpenFile={openFileSurfaceStable}
           onOpenFileAtLine={openFileAtLineStable}
@@ -4097,6 +4110,7 @@ export default function ChatView(props: ChatViewProps) {
               setSurfaceTrack({ ...surfaceTrackNow, conversationId: surface.id })
             }
             onClose={closeRightPanelSurface}
+            onActionsElement={setConversationActionsSlot}
           />
         ) : null}
         <div className="relative flex min-h-0 min-w-0 flex-1">
@@ -4105,6 +4119,7 @@ export default function ChatView(props: ChatViewProps) {
               parentRef={activeThreadRef}
               surface={shownConversation}
               parentPanel={sideChatParentPanel}
+              actionsSlot={conversationActionsSlot}
               onClose={() => closeRightPanelSurface(shownConversation)}
             />
           ) : null}
@@ -4767,6 +4782,16 @@ export default function ChatView(props: ChatViewProps) {
             ? { footer: <TerminalDockSlot host={terminalDock} active /> }
             : {})}
           {...(codeLayout ? { atMainStart: codeRail === null } : {})}
+          {...(codeLayout
+            ? {
+                trailing: (
+                  <FollowAgentToggle
+                    following={followAgent}
+                    onToggle={() => setFollowAgent(!followAgent)}
+                  />
+                ),
+              }
+            : {})}
           {...(codeLayout && codeRailHidden
             ? {
                 leading: (

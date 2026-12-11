@@ -86,33 +86,39 @@ export function ConversationTabs(props: {
   readonly onShowMain: () => void;
   readonly onShow: (surface: ConversationSurface) => void;
   readonly onClose: (surface: ConversationSurface) => void;
+  /** Receives the row's trailing element, where the shown conversation puts its actions. */
+  readonly onActionsElement: (element: HTMLElement | null) => void;
 }) {
   const gt = useGT();
+  const { onActionsElement } = props;
   return (
-    <div
-      role="tablist"
-      aria-label={gt`Conversations`}
-      className="flex h-8 shrink-0 items-stretch gap-1 overflow-x-auto border-b border-border px-3"
-    >
-      <button
-        type="button"
-        role="tab"
-        aria-selected={props.shownId === null}
-        className={cn(TAB_CLASS, props.shownId === null && ACTIVE_TAB_CLASS)}
-        onClick={props.onShowMain}
+    <div className="flex h-8 shrink-0 items-stretch border-b border-border pr-1 pl-3">
+      <div
+        role="tablist"
+        aria-label={gt`Conversations`}
+        className="flex min-w-0 flex-1 items-stretch gap-1 overflow-x-auto"
       >
-        {gt`Chat`}
-      </button>
-      {props.surfaces.map((surface) => (
-        <ConversationTab
-          key={surface.id}
-          environmentId={props.environmentId}
-          surface={surface}
-          shown={props.shownId === surface.id}
-          onShow={() => props.onShow(surface)}
-          onClose={() => props.onClose(surface)}
-        />
-      ))}
+        <button
+          type="button"
+          role="tab"
+          aria-selected={props.shownId === null}
+          className={cn(TAB_CLASS, props.shownId === null && ACTIVE_TAB_CLASS)}
+          onClick={props.onShowMain}
+        >
+          {gt`Chat`}
+        </button>
+        {props.surfaces.map((surface) => (
+          <ConversationTab
+            key={surface.id}
+            environmentId={props.environmentId}
+            surface={surface}
+            shown={props.shownId === surface.id}
+            onShow={() => props.onShow(surface)}
+            onClose={() => props.onClose(surface)}
+          />
+        ))}
+      </div>
+      <div ref={onActionsElement} className="flex shrink-0 items-center gap-1" />
     </div>
   );
 }
@@ -168,6 +174,7 @@ export function ConversationPane(props: {
   readonly parentRef: ScopedThreadRef;
   readonly surface: ConversationSurface;
   readonly parentPanel: SideChatParentPanel;
+  readonly actionsSlot: HTMLElement | null;
   readonly onClose: () => void;
 }) {
   const { surface } = props;
@@ -179,7 +186,7 @@ export function ConversationPane(props: {
           parentRef={props.parentRef}
           surface={surface}
           parentPanel={props.parentPanel}
-          tabbed
+          actionsSlot={props.actionsSlot}
           onClose={props.onClose}
         />
       ) : (
