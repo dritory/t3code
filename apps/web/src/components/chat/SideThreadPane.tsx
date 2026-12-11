@@ -52,6 +52,8 @@ export default function SideThreadPane(props: {
   readonly parentRef: ScopedThreadRef;
   readonly surface: ThreadSurface;
   readonly parentPanel: SideChatParentPanel;
+  /** The chat column's own tab names and closes the pane, so its header keeps only the actions. */
+  readonly tabbed?: boolean;
   readonly onClose: () => void;
 }) {
   const { parentRef, surface } = props;
@@ -166,7 +168,9 @@ export default function SideThreadPane(props: {
     >
       {isSideChat ? (
         <div className="flex h-9 shrink-0 items-center gap-1 border-b border-border pr-1 pl-3">
-          <h2 className="min-w-0 flex-1 truncate text-xs font-medium">{title}</h2>
+          <h2 className="min-w-0 flex-1 truncate text-xs font-medium">
+            {props.tabbed ? null : title}
+          </h2>
           <SharedTooltipTrigger
             render={
               <Button
@@ -194,14 +198,16 @@ export default function SideThreadPane(props: {
           >
             <Trash2Icon />
           </Button>
-          <Button
-            variant="ghost"
-            size="icon-xs"
-            aria-label={gt`Close side chat`}
-            onClick={props.onClose}
-          >
-            <XIcon />
-          </Button>
+          {props.tabbed ? null : (
+            <Button
+              variant="ghost"
+              size="icon-xs"
+              aria-label={gt`Close side chat`}
+              onClick={props.onClose}
+            >
+              <XIcon />
+            </Button>
+          )}
         </div>
       ) : null}
       {renderState === "missing" ? (

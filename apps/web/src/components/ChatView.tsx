@@ -204,7 +204,6 @@ import { FileMetadataThreadProvider } from "../hooks/FileMetadataThreadProvider"
 import { RIGHT_PANEL_INLINE_LAYOUT_MEDIA_QUERY } from "../rightPanelLayout";
 import { PopoverCreateHandle } from "./ui/popover";
 import {
-  selectActiveRightPanel,
   selectActiveRightPanelSurface,
   selectThreadPanelOpen,
   selectThreadRightPanelState,
@@ -441,6 +440,15 @@ import { CODE_RAIL_DEFAULT_WIDTH } from "./code/codeLayout";
 import { FilesColumnToggle } from "./code/FilesColumnToggle";
 import { ThreadContextLine } from "./code/ThreadContextLine";
 import { ChatRightPanel } from "./chat/ChatRightPanel";
+import {
+  ConversationPane,
+  ConversationTabs,
+  EMPTY_SURFACE_TRACK,
+  isConversationSurface,
+  splitPanelState,
+  trackSurface,
+  type SurfaceTrack,
+} from "./chat/ChatConversations";
 import type { RightPanelTabsHandle } from "./RightPanelTabs";
 import { useDraftEnvironmentRouting } from "./chat/useDraftEnvironmentRouting";
 import { branchMismatchBannerItem, extensionStatusBannerItem } from "./chat/ThreadActivityBanners";
@@ -1278,17 +1286,38 @@ export default function ChatView(props: ChatViewProps) {
   if (anchorRunSettled) {
     setTimelineAnchor({ threadKey: activeThreadKey, messageId: null });
   }
-  const activeRightPanelKind = useRightPanelStore((state) =>
-    selectActiveRightPanel(state.byThreadKey, activeThreadRef),
-  );
-  const diffOpen = activeRightPanelKind === "diff";
-  const rightPanelState = useRightPanelStore((state) =>
+  // The code layout keeps conversations in the chat column, so the code column never holds them.
+  const threadLayout = useClientSettings((settings) => settings.threadLayout);
+  const conversationsInChat = threadLayout === "code" && !embedded && !prefersPlanSidebarSheet;
+  const storedRightPanelState = useRightPanelStore((state) =>
     selectThreadRightPanelState(state.byThreadKey, activeThreadRef),
   );
-  const shouldUsePlanSidebarSheet = prefersPlanSidebarSheet && rightPanelState.maximized !== true;
-  const activeRightPanelSurface = useRightPanelStore((state) =>
+  const storedActiveSurface = useRightPanelStore((state) =>
     selectActiveRightPanelSurface(state.byThreadKey, activeThreadRef),
   );
+  const panelSplit = conversationsInChat ? splitPanelState(storedRightPanelState) : null;
+  const conversationSurfaces = panelSplit?.conversations ?? [];
+  const rightPanelState = panelSplit?.code ?? storedRightPanelState;
+  const [surfaceTrack, setSurfaceTrack] = useState<SurfaceTrack>(EMPTY_SURFACE_TRACK);
+  const surfaceTrackNow = trackSurface(
+    surfaceTrack,
+    activeThreadKey,
+    conversationsInChat ? storedActiveSurface : null,
+  );
+  if (surfaceTrackNow !== surfaceTrack) setSurfaceTrack(surfaceTrackNow);
+  const shownConversation =
+    conversationSurfaces.find((surface) => surface.id === surfaceTrackNow.conversationId) ?? null;
+  const activeRightPanelSurface =
+    storedActiveSurface !== null &&
+    conversationsInChat &&
+    isConversationSurface(storedActiveSurface)
+      ? (rightPanelState.surfaces.find((surface) => surface.id === surfaceTrackNow.codeId) ??
+        rightPanelState.surfaces.at(-1) ??
+        null)
+      : storedActiveSurface;
+  const activeRightPanelKind = activeRightPanelSurface?.kind ?? null;
+  const diffOpen = activeRightPanelKind === "diff";
+  const shouldUsePlanSidebarSheet = prefersPlanSidebarSheet && rightPanelState.maximized !== true;
   const activePreviewState = useThreadPreviewState(activeThreadRef);
   const activePreviewServerEpoch = activePreviewState.serverEpoch;
   const resolvePreviewRuntimeTabId = activeThreadRef
@@ -2071,7 +2100,6 @@ export default function ChatView(props: ChatViewProps) {
     (activeProject?.trackedFolders?.length ?? 0) > 0 ||
     turnDiffSummaries.some((summary) => summary.repositories !== undefined);
   // The code layout needs room for three columns and a project to show; a narrow window keeps the sheet.
-  const threadLayout = useClientSettings((settings) => settings.threadLayout);
   const codeLayout =
     threadLayout === "code" && !embedded && !prefersPlanSidebarSheet && activeProject !== null;
   // Folding the code away in one thread keeps it away in threads not opened yet.
@@ -4041,7 +4069,35 @@ export default function ChatView(props: ChatViewProps) {
           />
         ) : null}
 
+        {conversationSurfaces.length > 0 && activeThreadRef !== null ? (
+          <ConversationTabs
+            environmentId={activeThreadRef.environmentId}
+            surfaces={conversationSurfaces}
+            shownId={shownConversation?.id ?? null}
+            onShowMain={() => {
+              setSurfaceTrack({ ...surfaceTrackNow, conversationId: null });
+              // Leaves the store on the code, so opening the same conversation again shows it.
+              if (
+                activeRightPanelSurface !== null &&
+                activeRightPanelSurface !== storedActiveSurface
+              )
+                activateRightPanelSurfaceStable(activeRightPanelSurface);
+            }}
+            onShow={(surface) =>
+              setSurfaceTrack({ ...surfaceTrackNow, conversationId: surface.id })
+            }
+            onClose={closeRightPanelSurface}
+          />
+        ) : null}
         <div className="relative flex min-h-0 min-w-0 flex-1">
+          {shownConversation !== null && activeThreadRef !== null ? (
+            <ConversationPane
+              parentRef={activeThreadRef}
+              surface={shownConversation}
+              parentPanel={sideChatParentPanel}
+              onClose={() => closeRightPanelSurface(shownConversation)}
+            />
+          ) : null}
           <ThreadFindCanvas
             findOptions={{
               skills: timelineSkills,
@@ -4058,6 +4114,8 @@ export default function ChatView(props: ChatViewProps) {
             detailsCardTopInset={isThreadFindActive ? THREAD_FIND_BAR_RESERVED_HEIGHT : 0}
             composerOverlayElement={isDraftHeroState ? null : composerOverlayElement}
             data-chat-workspace-drop-target="true"
+            // The shown conversation covers this chat, which must not take focus or keys under it.
+            inert={shownConversation !== null}
             onDragEnter={workspaceFileDropHandlers.onDragEnter}
             onDragOver={workspaceFileDropHandlers.onDragOver}
             onDragLeave={workspaceFileDropHandlers.onDragLeave}
