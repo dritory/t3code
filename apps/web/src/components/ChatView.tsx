@@ -3951,6 +3951,7 @@ export default function ChatView(props: ChatViewProps) {
           changesActive={activeRightPanelKind === "diff"}
           brief={changeBrief}
           onOpenFile={openFileSurfaceStable}
+          onOpenFileAtLine={openFileAtLineStable}
           onShowChanges={showChangesStable}
           onHide={hideCodeRailStable}
           runningTerminals={runningTerminalIds.map((id) => ({

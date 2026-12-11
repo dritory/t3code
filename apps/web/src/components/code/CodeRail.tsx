@@ -9,6 +9,7 @@ import {
   FileDiffIcon,
   FilesIcon,
   GitGraphIcon,
+  SearchIcon,
 } from "lucide-react";
 import { Schema } from "effect";
 import { type CSSProperties, memo, useState } from "react";
@@ -33,6 +34,7 @@ import { briefAttention } from "./changeBrief";
 import { CHANGE_GROUPS, type ChangeGroup, changeGroupOf } from "./changeGroups";
 import { CODE_RAIL_DEFAULT_WIDTH } from "./codeLayout";
 import { CommitList } from "./CommitList";
+import { ContentSearch, EMPTY_CONTENT_SEARCH } from "./ContentSearch";
 import { FilesColumnToggle } from "./FilesColumnToggle";
 import { RunningSection } from "./RunningSection";
 import { useThreadChanges } from "./useThreadChanges";
@@ -40,11 +42,12 @@ import { useThreadChanges } from "./useThreadChanges";
 const CODE_RAIL_WIDTH_STORAGE_KEY = "t3code:code-rail-width";
 const CODE_RAIL_MIN_WIDTH = 220;
 const RAIL_VIEW_STORAGE_KEY = "t3code:code-rail-view";
-const RAIL_VIEWS = ["changes", "files", "commits"] as const;
+const RAIL_VIEWS = ["changes", "files", "search", "commits"] as const;
 const RailView = Schema.Literals(RAIL_VIEWS);
 const RAIL_VIEW_ICONS = {
   changes: FileDiffIcon,
   files: FilesIcon,
+  search: SearchIcon,
   commits: GitGraphIcon,
 };
 const CODE_RAIL_MAX_WIDTH = 480;
@@ -64,6 +67,7 @@ interface CodeRailProps {
   /** The agent's latest account of its change, or null when it handed none in. */
   readonly brief: ChangeBrief | null;
   readonly onOpenFile: (relativePath: string, tabMode?: FileTabMode) => void;
+  readonly onOpenFileAtLine: (relativePath: string, line: number) => void;
   /** Shows the Changes diff, scrolled to `path` when one is given (named from the repository root). */
   readonly onShowChanges: (path: string | null) => void;
   readonly onHide: () => void;
@@ -130,6 +134,7 @@ const CodeRail = memo(function CodeRail(props: CodeRailProps) {
   const viewLabels: Record<(typeof RAIL_VIEWS)[number], string> = {
     changes: gt`Changes`,
     files: gt`Files`,
+    search: gt`Search`,
     commits: gt`Commits`,
   };
   // The diff also shows single commits, which are not the review of the whole branch.
@@ -137,6 +142,7 @@ const CodeRail = memo(function CodeRail(props: CodeRailProps) {
     useDiffPanelStore(
       (state) => selectThreadDiffPanelSelection(state.byThreadKey, props.threadRef).kind,
     ) === "branch" && props.changesActive;
+  const [contentSearch, setContentSearch] = useState(EMPTY_CONTENT_SEARCH);
   const [view, setView] = useLocalStorage(RAIL_VIEW_STORAGE_KEY, "changes", RailView);
   const [folded, setFolded] = useState<ReadonlySet<ChangeGroup>>(() => new Set(["mechanical"]));
   const groups = CHANGE_GROUPS.map((group) => ({
@@ -174,12 +180,11 @@ const CodeRail = memo(function CodeRail(props: CodeRailProps) {
     >
       <div
         className={cn(
-          "flex h-[var(--workspace-topbar-height)] min-h-[var(--workspace-topbar-height)] shrink-0 items-center gap-2 pr-3 pl-2",
+          "flex h-[var(--workspace-topbar-height)] min-h-[var(--workspace-topbar-height)] shrink-0 items-center gap-2 pr-2 pl-2.5",
           isElectron && "drag-region",
           COLLAPSED_SIDEBAR_TITLEBAR_INSET_CLASS,
         )}
       >
-        <FilesColumnToggle shown onToggle={props.onHide} />
         <div
           role="tablist"
           aria-label={gt`Files column view`}
@@ -218,6 +223,8 @@ const CodeRail = memo(function CodeRail(props: CodeRailProps) {
             );
           })}
         </div>
+        <span className="min-w-0 flex-1" />
+        <FilesColumnToggle shown onToggle={props.onHide} />
       </div>
       <div className="flex h-7 shrink-0 items-center px-3.5 text-xs font-medium">
         <span className="min-w-0 flex-1 truncate">
@@ -366,6 +373,15 @@ const CodeRail = memo(function CodeRail(props: CodeRailProps) {
             gitStatuses={treeStatuses}
           />
         </div>
+      ) : view === "search" ? (
+        <ContentSearch
+          key={`${props.environmentId}:${props.cwd}`}
+          environmentId={props.environmentId}
+          cwd={props.cwd}
+          state={contentSearch}
+          onChange={setContentSearch}
+          onOpenFile={props.onOpenFileAtLine}
+        />
       ) : (
         <CommitList
           environmentId={props.environmentId}
