@@ -23271,5 +23271,13 @@
   "57597340aff811a7": ["Remplacer à la ligne ", ["line"]],
   "b7088cd1c566d9c9": "Remplacer",
   "96c9f082afe25fe0": "Remplacement…",
-  "6d2537bcb225589c": "Conversations"
+  "6d2537bcb225589c": "Conversations",
+  "bf2557e209a1bd12": "Parcourt les endroits qui méritent d'être lus.",
+  "a53f86769880b0c5": [
+    "Parcourt les endroits qui méritent d'être lus. ",
+    ["count"],
+    " fichiers sont ignorés."
+  ],
+  "0e6082fa245364f5": "Endroit précédent à lire",
+  "3417509f80093a52": "Endroit suivant à lire"
 }

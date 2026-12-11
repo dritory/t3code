@@ -23009,5 +23009,13 @@
   "57597340aff811a7": ["Ersätt på rad ", ["line"]],
   "b7088cd1c566d9c9": "Ersätt",
   "96c9f082afe25fe0": "Ersätter…",
-  "6d2537bcb225589c": "Konversationer"
+  "6d2537bcb225589c": "Konversationer",
+  "bf2557e209a1bd12": "Går igenom de ställen som är värda att läsa.",
+  "a53f86769880b0c5": [
+    "Går igenom de ställen som är värda att läsa. ",
+    ["count"],
+    " filer hoppas över."
+  ],
+  "0e6082fa245364f5": "Föregående ställe värt att läsa",
+  "3417509f80093a52": "Nästa ställe värt att läsa"
 }

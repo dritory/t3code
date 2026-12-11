@@ -23234,5 +23234,13 @@
   "57597340aff811a7": ["In Zeile ", ["line"], " ersetzen"],
   "b7088cd1c566d9c9": "Ersetzen",
   "96c9f082afe25fe0": "Wird ersetzt…",
-  "6d2537bcb225589c": "Unterhaltungen"
+  "6d2537bcb225589c": "Unterhaltungen",
+  "bf2557e209a1bd12": "Geht die lesenswerten Stellen durch.",
+  "a53f86769880b0c5": [
+    "Geht die lesenswerten Stellen durch. ",
+    ["count"],
+    " Dateien werden übersprungen."
+  ],
+  "0e6082fa245364f5": "Vorherige lesenswerte Stelle",
+  "3417509f80093a52": "Nächste lesenswerte Stelle"
 }

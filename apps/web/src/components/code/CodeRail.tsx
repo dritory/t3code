@@ -5,6 +5,7 @@ import type { ChangeBrief } from "@t3tools/shared/changeBrief";
 import {
   ChevronDownIcon,
   ChevronRightIcon,
+  ChevronUpIcon,
   EyeIcon,
   FileDiffIcon,
   FilesIcon,
@@ -14,6 +15,7 @@ import {
 import { Schema } from "effect";
 import { type CSSProperties, memo, useState } from "react";
 
+import { Button } from "~/components/ui/button";
 import { SharedTooltipTrigger } from "~/components/ui/shared-tooltip";
 import { resolveDiffPathForWorkspace } from "~/diffFileActions";
 import { selectThreadDiffPanelSelection, useDiffPanelStore } from "~/diffPanelStore";
@@ -32,6 +34,7 @@ import FileBrowserPanel from "../files/FileBrowserPanel";
 import { RightPanelResizeHandle } from "../preview/RightPanelResizeHandle";
 import { briefAttention } from "./changeBrief";
 import { CHANGE_GROUPS, type ChangeGroup, changeGroupOf } from "./changeGroups";
+import { reviewWalk } from "./reviewWalk";
 import { CODE_RAIL_DEFAULT_WIDTH } from "./codeLayout";
 import { CommitList } from "./CommitList";
 import { ContentSearch, EMPTY_CONTENT_SEARCH } from "./ContentSearch";
@@ -152,6 +155,27 @@ const CodeRail = memo(function CodeRail(props: CodeRailProps) {
       .toSorted((a, b) => Number(b.attention === "read") - Number(a.attention === "read")),
   })).filter((entry) => entry.rows.length > 0);
   const grouped = groups.length > 1;
+  const walk = reviewWalk(
+    groups.flatMap((entry) =>
+      entry.rows.map((row) => ({ ...row, deleted: row.status === "deleted" })),
+    ),
+    props.brief,
+  );
+  const [walkIndex, setWalkIndex] = useState<number | null>(null);
+  const walkAt = walkIndex !== null && walkIndex < walk.stops.length ? walkIndex : null;
+  const stepWalk = (delta: 1 | -1) => {
+    const count = walk.stops.length;
+    const next = walkAt === null ? (delta === 1 ? 0 : count - 1) : (walkAt + delta + count) % count;
+    const stop = walk.stops[next];
+    if (stop === undefined) return;
+    setWalkIndex(next);
+    if (stop.line === undefined) props.onOpenFile(stop.path);
+    else props.onOpenFileAtLine(stop.path, stop.line);
+  };
+  const walkLabel =
+    walk.skipped === 0
+      ? gt`Steps through the places worth reading.`
+      : gt`Steps through the places worth reading. ${{ count: walk.skipped }} files are passed over.`;
   const additions = changes.files.reduce((total, file) => total + file.additions, 0);
   const deletions = changes.files.reduce((total, file) => total + file.deletions, 0);
   const treeStatuses = rows.flatMap((row) =>
@@ -230,6 +254,41 @@ const CodeRail = memo(function CodeRail(props: CodeRailProps) {
         <span className="min-w-0 flex-1 truncate">
           {view === "files" ? props.projectName : viewLabels[view]}
         </span>
+        {view === "changes" && walk.stops.length > 0 ? (
+          <div data-review-walk className="flex shrink-0 items-center gap-0.5">
+            <span className="pr-1 font-normal text-muted-foreground tabular-nums">
+              {(walkAt ?? -1) + 1}/{walk.stops.length}
+            </span>
+            <SharedTooltipTrigger
+              render={
+                <Button
+                  variant="ghost"
+                  size="icon-xs"
+                  aria-label={gt`Previous place worth reading`}
+                  onClick={() => stepWalk(-1)}
+                />
+              }
+              label={walkLabel}
+              side="bottom"
+            >
+              <ChevronUpIcon />
+            </SharedTooltipTrigger>
+            <SharedTooltipTrigger
+              render={
+                <Button
+                  variant="ghost"
+                  size="icon-xs"
+                  aria-label={gt`Next place worth reading`}
+                  onClick={() => stepWalk(1)}
+                />
+              }
+              label={walkLabel}
+              side="bottom"
+            >
+              <ChevronDownIcon />
+            </SharedTooltipTrigger>
+          </div>
+        ) : null}
       </div>
       {view === "changes" ? (
         <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-1.5 pb-2">

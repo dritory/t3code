@@ -23176,5 +23176,13 @@
   "57597340aff811a7": ["Substituir na linha ", ["line"]],
   "b7088cd1c566d9c9": "Substituir",
   "96c9f082afe25fe0": "Substituindo…",
-  "6d2537bcb225589c": "Conversas"
+  "6d2537bcb225589c": "Conversas",
+  "bf2557e209a1bd12": "Percorre os lugares que vale a pena ler.",
+  "a53f86769880b0c5": [
+    "Percorre os lugares que vale a pena ler. ",
+    ["count"],
+    " arquivos são ignorados."
+  ],
+  "0e6082fa245364f5": "Lugar anterior que vale a pena ler",
+  "3417509f80093a52": "Próximo lugar que vale a pena ler"
 }

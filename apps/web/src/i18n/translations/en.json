@@ -22874,5 +22874,13 @@
   "57597340aff811a7": ["Replace on line ", ["line"]],
   "b7088cd1c566d9c9": "Replace",
   "96c9f082afe25fe0": "Replacing…",
-  "6d2537bcb225589c": "Conversations"
+  "6d2537bcb225589c": "Conversations",
+  "bf2557e209a1bd12": "Steps through the places worth reading.",
+  "a53f86769880b0c5": [
+    "Steps through the places worth reading. ",
+    ["count"],
+    " files are passed over."
+  ],
+  "0e6082fa245364f5": "Previous place worth reading",
+  "3417509f80093a52": "Next place worth reading"
 }

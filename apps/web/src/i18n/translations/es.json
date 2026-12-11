@@ -23160,5 +23160,13 @@
   "57597340aff811a7": ["Reemplazar en la línea ", ["line"]],
   "b7088cd1c566d9c9": "Reemplazar",
   "96c9f082afe25fe0": "Reemplazando…",
-  "6d2537bcb225589c": "Conversaciones"
+  "6d2537bcb225589c": "Conversaciones",
+  "bf2557e209a1bd12": "Recorre los lugares que merece la pena leer.",
+  "a53f86769880b0c5": [
+    "Recorre los lugares que merece la pena leer. Se omiten ",
+    ["count"],
+    " archivos."
+  ],
+  "0e6082fa245364f5": "Lugar anterior que merece la pena leer",
+  "3417509f80093a52": "Siguiente lugar que merece la pena leer"
 }
