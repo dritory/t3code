@@ -183,7 +183,7 @@ const CodeRail = memo(function CodeRail(props: CodeRailProps) {
         <div
           role="tablist"
           aria-label={gt`Files column view`}
-          className="flex shrink-0 items-center gap-0.5 [-webkit-app-region:no-drag]"
+          className="flex shrink-0 items-center gap-2 [-webkit-app-region:no-drag]"
         >
           {RAIL_VIEWS.map((entry) => {
             const Icon = RAIL_VIEW_ICONS[entry];
