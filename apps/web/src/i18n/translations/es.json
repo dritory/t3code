@@ -23109,5 +23109,55 @@
   "907badcfdb3ad512": "donde empezó esta rama",
   "996e1fd444909fe2": "Cargando commits…",
   "a15e9dbbca815167": "No se muestran los commits más antiguos.",
-  "56e766a9b5d80a9e": "Buscar en el contenido de los archivos"
+  "56e766a9b5d80a9e": "Buscar en el contenido de los archivos",
+  "f64abd195fce50de": "Algunos archivos no se modificaron",
+  "0878c9e3217bc3eb": [
+    ["count"],
+    " reemplazos en ",
+    ["files"],
+    " ",
+    [
+      "files",
+      "plural",
+      {
+        "one": "archivo",
+        "other": "archivos"
+      }
+    ],
+    ". Sin cambios, porque se modificaron tras la búsqueda o no se pueden escribir: ",
+    ["list"]
+  ],
+  "3553741d1e6ae8a1": "Reemplazar con",
+  "44b35526644a4fe0": "Reemplazar",
+  "75114f871de24dd8": "Reemplazar todo",
+  "5cb40dece61e85d9": [
+    "¿Reemplazar ",
+    ["results"],
+    " ",
+    [
+      "resultCount",
+      "plural",
+      {
+        "one": "resultado",
+        "other": "resultados"
+      }
+    ],
+    " en ",
+    ["files"],
+    " ",
+    [
+      "fileCount",
+      "plural",
+      {
+        "one": "archivo",
+        "other": "archivos"
+      }
+    ],
+    "?"
+  ],
+  "6225de3da88f2a3e": ["Reemplazar en ", ["file"]],
+  "ec471a14321fff01": "Reemplazar en este archivo",
+  "57597340aff811a7": ["Reemplazar en la línea ", ["line"]],
+  "b7088cd1c566d9c9": "Reemplazar",
+  "96c9f082afe25fe0": "Reemplazando…"
 }

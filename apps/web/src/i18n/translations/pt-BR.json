@@ -23125,5 +23125,55 @@
   "907badcfdb3ad512": "onde este branch começou",
   "996e1fd444909fe2": "Carregando commits…",
   "a15e9dbbca815167": "Commits mais antigos não são exibidos.",
-  "56e766a9b5d80a9e": "Pesquisar no conteúdo dos arquivos"
+  "56e766a9b5d80a9e": "Pesquisar no conteúdo dos arquivos",
+  "f64abd195fce50de": "Alguns arquivos não foram alterados",
+  "0878c9e3217bc3eb": [
+    ["count"],
+    " substituições em ",
+    ["files"],
+    " ",
+    [
+      "files",
+      "plural",
+      {
+        "one": "arquivo",
+        "other": "arquivos"
+      }
+    ],
+    ". Mantidos, porque mudaram desde a pesquisa ou não podem ser gravados: ",
+    ["list"]
+  ],
+  "3553741d1e6ae8a1": "Substituir por",
+  "44b35526644a4fe0": "Substituir",
+  "75114f871de24dd8": "Substituir tudo",
+  "5cb40dece61e85d9": [
+    "Substituir ",
+    ["results"],
+    " ",
+    [
+      "resultCount",
+      "plural",
+      {
+        "one": "resultado",
+        "other": "resultados"
+      }
+    ],
+    " em ",
+    ["files"],
+    " ",
+    [
+      "fileCount",
+      "plural",
+      {
+        "one": "arquivo",
+        "other": "arquivos"
+      }
+    ],
+    "?"
+  ],
+  "6225de3da88f2a3e": ["Substituir em ", ["file"]],
+  "ec471a14321fff01": "Substituir neste arquivo",
+  "57597340aff811a7": ["Substituir na linha ", ["line"]],
+  "b7088cd1c566d9c9": "Substituir",
+  "96c9f082afe25fe0": "Substituindo…"
 }

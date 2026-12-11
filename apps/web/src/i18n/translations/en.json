@@ -22823,5 +22823,55 @@
   "907badcfdb3ad512": "where this branch started",
   "996e1fd444909fe2": "Loading commits…",
   "a15e9dbbca815167": "Older commits are not shown.",
-  "56e766a9b5d80a9e": "Search file contents"
+  "56e766a9b5d80a9e": "Search file contents",
+  "f64abd195fce50de": "Some files were not changed",
+  "0878c9e3217bc3eb": [
+    ["count"],
+    " replaced in ",
+    ["files"],
+    " ",
+    [
+      "files",
+      "plural",
+      {
+        "one": "file",
+        "other": "files"
+      }
+    ],
+    ". Left alone, because they changed since the search or cannot be written: ",
+    ["list"]
+  ],
+  "3553741d1e6ae8a1": "Replace with",
+  "44b35526644a4fe0": "Replace",
+  "75114f871de24dd8": "Replace all",
+  "5cb40dece61e85d9": [
+    "Replace ",
+    ["results"],
+    " ",
+    [
+      "resultCount",
+      "plural",
+      {
+        "one": "result",
+        "other": "results"
+      }
+    ],
+    " in ",
+    ["files"],
+    " ",
+    [
+      "fileCount",
+      "plural",
+      {
+        "one": "file",
+        "other": "files"
+      }
+    ],
+    "?"
+  ],
+  "6225de3da88f2a3e": ["Replace in ", ["file"]],
+  "ec471a14321fff01": "Replace in this file",
+  "57597340aff811a7": ["Replace on line ", ["line"]],
+  "b7088cd1c566d9c9": "Replace",
+  "96c9f082afe25fe0": "Replacing…"
 }

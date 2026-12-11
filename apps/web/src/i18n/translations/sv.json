@@ -22958,5 +22958,55 @@
   "907badcfdb3ad512": "där den här grenen började",
   "996e1fd444909fe2": "Läser in commits…",
   "a15e9dbbca815167": "Äldre commits visas inte.",
-  "56e766a9b5d80a9e": "Sök i filinnehåll"
+  "56e766a9b5d80a9e": "Sök i filinnehåll",
+  "f64abd195fce50de": "Vissa filer ändrades inte",
+  "0878c9e3217bc3eb": [
+    ["count"],
+    " ersatta i ",
+    ["files"],
+    " ",
+    [
+      "files",
+      "plural",
+      {
+        "one": "fil",
+        "other": "filer"
+      }
+    ],
+    ". Lämnades orörda eftersom de ändrats sedan sökningen eller inte kan skrivas: ",
+    ["list"]
+  ],
+  "3553741d1e6ae8a1": "Ersätt med",
+  "44b35526644a4fe0": "Ersätt",
+  "75114f871de24dd8": "Ersätt alla",
+  "5cb40dece61e85d9": [
+    "Ersätt ",
+    ["results"],
+    " ",
+    [
+      "resultCount",
+      "plural",
+      {
+        "one": "resultat",
+        "other": "resultat"
+      }
+    ],
+    " i ",
+    ["files"],
+    " ",
+    [
+      "fileCount",
+      "plural",
+      {
+        "one": "fil",
+        "other": "filer"
+      }
+    ],
+    "?"
+  ],
+  "6225de3da88f2a3e": ["Ersätt i ", ["file"]],
+  "ec471a14321fff01": "Ersätt i den här filen",
+  "57597340aff811a7": ["Ersätt på rad ", ["line"]],
+  "b7088cd1c566d9c9": "Ersätt",
+  "96c9f082afe25fe0": "Ersätter…"
 }

@@ -57,6 +57,7 @@ import {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
+  Code2Icon,
   FileDiff,
   Files,
   Globe2,
@@ -1252,6 +1253,22 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
           (surface.kind !== "file" || surface.attachment !== undefined),
       )
     : props.surfaces;
+  const isCodeSurface = (surface: RightPanelSurface) =>
+    surface.kind === "diff" || (surface.kind === "file" && surface.attachment === undefined);
+  // Beside other tabs, the code keeps one tab that cannot close: the way back to what was open.
+  const [lastCodeSurfaceId, setLastCodeSurfaceId] = useState<string | null>(null);
+  if (focusedSurface && isCodeSurface(focusedSurface) && focusedSurface.id !== lastCodeSurfaceId) {
+    setLastCodeSurfaceId(focusedSurface.id);
+  }
+  const codeSurfaces = props.surfaces.filter(isCodeSurface);
+  const codeSurface =
+    props.fill && tabSurfaces.length > 0
+      ? (codeSurfaces.find((surface) => surface.id === lastCodeSurfaceId) ??
+        codeSurfaces.find((surface) => surface.kind === "file") ??
+        codeSurfaces[0] ??
+        null)
+      : null;
+  const codeSurfaceActive = focusedSurface !== undefined && isCodeSurface(focusedSurface);
   // With no tabs to show, the bar holds the header of the review or the file under it.
   const tabless = props.fill === true && tabSurfaces.length === 0;
   const [topBarSlot, setTopBarSlot] = useState<HTMLElement | null>(null);
@@ -1330,7 +1347,7 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
     });
   };
 
-  const addSurfaceActions = [
+  const allSurfaceActions = [
     {
       label: msg("Browser"),
       icon: Globe2,
@@ -1403,6 +1420,11 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
         ]
       : []),
   ] as const;
+  // The code layout's files column already opens the diff and files.
+  const addSurfaceActions = allSurfaceActions.filter(
+    (action) =>
+      !props.fill || (action.onClick !== props.onAddFiles && action.onClick !== props.onAddDiff),
+  );
   const canAddSurface = addSurfaceActions.some((action) => action.available);
 
   if ((props.open === false || !canAddSurface) && addSurfaceMenuOpen) setAddSurfaceMenuOpen(false);
@@ -1704,7 +1726,11 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
         {tabless ? <div ref={setTopBarSlot} className="flex h-full min-w-0 flex-1" /> : null}
         <div
           ref={attachTabStrip}
-          className={cn("flex h-full min-w-0 flex-1 items-center gap-1", tabless && "hidden")}
+          className={cn(
+            "flex h-full min-w-0 items-center gap-1",
+            // With no tabs the strip is only its add button, after the header in the slot.
+            tabless ? "flex-none" : "flex-1",
+          )}
         >
           <ScrollArea
             radius="none"
@@ -1723,6 +1749,32 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
             }}
           >
             <div className="flex h-full w-max min-w-full items-center gap-1 in-data-dragging-selection:overflow-x-clip">
+              {codeSurface ? (
+                <button
+                  type="button"
+                  data-code-tab
+                  aria-pressed={codeSurfaceActive}
+                  className={cn(
+                    "flex h-6 max-w-36 shrink-0 cursor-pointer items-center gap-1 rounded-md px-2 text-xs",
+                    ownsDesktopTitleBar && "[-webkit-app-region:no-drag]",
+                    codeSurfaceActive
+                      ? "bg-accent text-foreground"
+                      : "text-muted-foreground hover:bg-accent/60 hover:text-foreground",
+                  )}
+                  onClick={() => props.onActivate(codeSurface)}
+                >
+                  <Code2Icon aria-hidden className="size-3 shrink-0" />
+                  <span className="truncate">
+                    {surfaceTitle(
+                      codeSurface,
+                      props.previewSessions,
+                      props.terminalLabelsById,
+                      messages,
+                      true,
+                    )}
+                  </span>
+                </button>
+              ) : null}
               <SortableTabList
                 key={props.selectionScope}
                 surfaces={tabSurfaces}
@@ -1778,7 +1830,7 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
                   );
                 })}
               </SortableTabList>
-              {props.open !== false && canAddSurface && !props.fill ? (
+              {props.open !== false && canAddSurface ? (
                 <Menu open={addSurfaceMenuOpen} onOpenChange={setAddSurfaceMenuOpen}>
                   <MenuTrigger
                     ref={addSurfaceTriggerRef}

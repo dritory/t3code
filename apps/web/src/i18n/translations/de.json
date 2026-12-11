@@ -23184,5 +23184,54 @@
   "907badcfdb3ad512": "wo dieser Branch begann",
   "996e1fd444909fe2": "Commits werden geladen…",
   "a15e9dbbca815167": "Ältere Commits werden nicht angezeigt.",
-  "56e766a9b5d80a9e": "Dateiinhalte durchsuchen"
+  "56e766a9b5d80a9e": "Dateiinhalte durchsuchen",
+  "f64abd195fce50de": "Einige Dateien wurden nicht geändert",
+  "0878c9e3217bc3eb": [
+    ["count"],
+    " ersetzt in ",
+    ["files"],
+    " ",
+    [
+      "files",
+      "plural",
+      {
+        "one": "Datei",
+        "other": "Dateien"
+      }
+    ],
+    ". Unverändert, weil sie sich seit der Suche geändert haben oder nicht beschreibbar sind: ",
+    ["list"]
+  ],
+  "3553741d1e6ae8a1": "Ersetzen durch",
+  "44b35526644a4fe0": "Ersetzen",
+  "75114f871de24dd8": "Alle ersetzen",
+  "5cb40dece61e85d9": [
+    ["results"],
+    " ",
+    [
+      "resultCount",
+      "plural",
+      {
+        "one": "Ergebnis",
+        "other": "Ergebnisse"
+      }
+    ],
+    " in ",
+    ["files"],
+    " ",
+    [
+      "fileCount",
+      "plural",
+      {
+        "one": "Datei",
+        "other": "Dateien"
+      }
+    ],
+    " ersetzen?"
+  ],
+  "6225de3da88f2a3e": ["In ", ["file"], " ersetzen"],
+  "ec471a14321fff01": "In dieser Datei ersetzen",
+  "57597340aff811a7": ["In Zeile ", ["line"], " ersetzen"],
+  "b7088cd1c566d9c9": "Ersetzen",
+  "96c9f082afe25fe0": "Wird ersetzt…"
 }
