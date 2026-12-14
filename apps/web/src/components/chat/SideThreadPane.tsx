@@ -15,7 +15,7 @@ import { createPortal } from "react-dom";
 
 import { useClosedViewStore } from "../../closedViewStore";
 import { useComposerDraftStore } from "../../composerDraftStore";
-import { ComposerHandleContext } from "../../composerHandleContext";
+import { ComposerHandleContext, useComposerHandleContext } from "../../composerHandleContext";
 import { useClientSettings } from "../../hooks/useSettings";
 import { releaseComposerDraftUploads } from "../../lib/composerDraftUploads";
 import type { SideChatParentPanel } from "../../lib/sideChatPane";
@@ -104,18 +104,26 @@ export default function SideThreadPane(props: {
   const deleteThread = useAtomCommand(threadEnvironment.delete, { reportFailure: false });
   const confirmThreadDelete = useClientSettings((settings) => settings.confirmThreadDelete);
   const [deleting, setDeleting] = useState(false);
-  // Closing an unused side chat deletes it, which would leave the link unreadable.
-  const canAddToChat = shell !== null && shell.latestUserMessageAt !== null;
-  const addToChat = () => {
-    if (!canAddToChat) return;
+  // Bring back closes the tab, and closing an unused side chat deletes it, which would leave
+  // the link unreadable.
+  const canBringBack = shell !== null && shell.latestUserMessageAt !== null;
+  // The app-wide handle is the main chat's composer, which is this side chat's parent.
+  const parentComposerRef = useComposerHandleContext();
+  const bringBack = () => {
+    if (!canBringBack) return;
     useComposerDraftStore
       .getState()
       .addThreadContexts(parentRef, [threadContextRecord(threadRef, shell.title)], {
         insertAtCaret: false,
       });
+    props.onClose();
+    // The parent's chat is inert under this pane until the close commits.
+    requestAnimationFrame(() => parentComposerRef?.current?.focusAtEnd());
   };
+  // Drop deletes the conversation only; files the side chat edited stay as they are.
+  const changedFiles = projection?.turnItems.some((item) => item.type === "file_change") === true;
 
-  const deleteSideChat = async () => {
+  const dropSideChat = async () => {
     if (!canOperate || shell === null || deleting) return;
     if (confirmThreadDelete) {
       const api = readLocalApi();
@@ -123,8 +131,10 @@ export default function SideThreadPane(props: {
       const confirmed = await settlePromise(() =>
         api.dialogs.confirm(
           [
-            gt`Delete side chat "${{ title: shell.title }}"?`,
-            gt`This permanently clears its conversation history.`,
+            gt`Drop side chat "${{ title: shell.title }}"?`,
+            changedFiles
+              ? gt`This permanently clears its conversation history. The files it changed stay as they are.`
+              : gt`This permanently clears its conversation history.`,
           ].join("\n"),
           { variant: "destructive" },
         ),
@@ -146,7 +156,7 @@ export default function SideThreadPane(props: {
       const error = squashAtomCommandFailure(result);
       toastManager.add({
         type: "error",
-        title: gt`Could not delete the side chat`,
+        title: gt`Could not drop the side chat`,
         ...(error instanceof Error ? { description: error.message } : {}),
       });
     }
@@ -168,15 +178,15 @@ export default function SideThreadPane(props: {
           <Button
             variant="ghost"
             size="xs"
-            aria-disabled={!canAddToChat || undefined}
-            onClick={addToChat}
+            aria-disabled={!canBringBack || undefined}
+            onClick={bringBack}
           >
-            <T>Add to chat</T>
+            <T>Bring back</T>
           </Button>
         }
         label={
-          canAddToChat
-            ? gt`Adds this side chat to the main thread's next message.`
+          canBringBack
+            ? gt`Attaches this side chat to the main thread's next message and returns there.`
             : gt`Available after the first message.`
         }
         side="bottom"
@@ -184,9 +194,9 @@ export default function SideThreadPane(props: {
       <Button
         variant="ghost"
         size="icon-xs"
-        aria-label={gt`Delete side chat`}
+        aria-label={gt`Drop side chat`}
         disabled={!canOperate || shell === null || deleting}
-        onClick={() => void deleteSideChat()}
+        onClick={() => void dropSideChat()}
       >
         <Trash2Icon />
       </Button>

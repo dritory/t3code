@@ -124,5 +124,6 @@ Ask a quick side question about a thread without polluting its history. A side c
 - **Start** (web/desktop): Send `/side <question>` or `/btw <question>`, or choose **Side chat** from the right panel's **+** menu.
 - **Ask about a passage** (web/desktop): Select text in an assistant message and click **Ask in side chat**. A new side chat opens with the selection quoted in its composer. Nothing is sent until you send it, and the parent thread's draft stays as it is. The action shows once the thread's worktree is set up, and needs a server that supports side chats.
 - **Find later**: Listed under **Side chats** in thread details (web/desktop) or above the composer (mobile); hidden from the main sidebar.
-- **Bring results back**: Click **Add to chat** in the side chat, or `@`-mention its title in the parent composer (not readable by external OpenCode servers).
+- **Bring back** (web/desktop): Click **Bring back** in the side chat. It is attached to the parent's next message and you return to the parent's composer. The parent's agent can then read the whole side chat. You can also `@`-mention a side chat's title in the parent composer (not readable by external OpenCode servers).
+- **Drop**: Click the trash icon (web/desktop) or long-press it above the composer and choose **Drop side chat** (mobile) to delete the conversation. Files the side chat edited stay as they are, since it works in the parent's folder.
 - **Lifecycle**: Closing an unused side chat deletes it. Deleting or archiving the parent thread deletes or archives its side chats.
