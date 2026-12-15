@@ -29,6 +29,11 @@ const state = vi.hoisted(() => ({
   browserAssetMints: 0,
   openedBrowserUrls: [] as string[],
   diffWorkersReady: true,
+  changeMarks: {
+    css: "",
+    removed: [],
+    marks: null,
+  } as import("../code/useFileChangeMarks").FileChangeMarksView,
 }));
 
 vi.mock(import("@t3tools/client-runtime/state/runtime"), async (original) => ({
@@ -161,6 +166,9 @@ vi.mock(import("../DiffWorkerPoolProvider"), () => ({
     <>{state.diffWorkersReady ? children : null}</>
   ),
 }));
+vi.mock(import("../code/useFileChangeMarks"), () => ({
+  useFileChangeMarks: () => state.changeMarks,
+}));
 vi.mock(import("./projectFilesQueryState"), async (original) => ({
   ...(await original()),
   useProjectFileQuery: () => ({
@@ -204,6 +212,7 @@ function setup() {
   state.assetResources = [];
   state.openedBrowserUrls = [];
   state.diffWorkersReady = true;
+  state.changeMarks = { css: "", removed: [], marks: null };
   let mints = 0;
   state.mintUrl.mockReset().mockImplementation(async () => `/assets/report.docx?mint=${++mints}`);
   state.writeFile.mockReset().mockResolvedValue(AsyncResult.success({}));
@@ -237,9 +246,11 @@ function filePreview(
   workspaceMutationId: string | null = null,
   reveal: { line: number; requestId: number } | null = null,
   thread = threadRef,
+  changeMarksRevision?: string,
 ) {
   return (
     <FilePreviewPanel
+      changeMarksRevision={changeMarksRevision}
       environmentId={environmentId}
       cwd="/workspace"
       projectName="Project"
@@ -413,6 +424,41 @@ describe("source file focus", () => {
     await expect
       .element(screen.getByRole("textbox", { name: "Comment on lines L1" }))
       .toBeInTheDocument();
+  });
+
+  it("keeps a comment being written when the agent's change adds marks above it", async () => {
+    using _settings = setup();
+    await preloadHighlighter({ themes: Object.values(DEFAULT_THEMES), langs: ["typescript"] });
+    const file = (contents: string) => {
+      state.file = {
+        relativePath: "server.ts",
+        contents,
+        byteLength: contents.length,
+        truncated: false,
+      };
+      return filePreview("server.ts", null, null, threadRef, "revision");
+    };
+    const lineNumber = (line: number) =>
+      [...document.querySelectorAll("*")]
+        .map((element) =>
+          element.shadowRoot?.querySelector<HTMLElement>(`[data-column-number="${line}"]`),
+        )
+        .find((cell) => cell != null);
+
+    await using screen = await render(file("const a = 1;\nconst b = 2;\nconst c = 3;\n"));
+    await vi.waitFor(() => expect(lineNumber(3)).toBeDefined());
+    await userEvent.click(lineNumber(3)!);
+    const box = screen.getByRole("textbox", { name: "Comment on lines L3" });
+    await userEvent.type(box, "Unsent note");
+
+    state.changeMarks = {
+      css: "",
+      removed: [{ afterLine: 0, lines: ["const old = 0;"] }],
+      marks: null,
+    };
+    await screen.rerender(file("const a = 2;\nconst b = 2;\nconst c = 3;\n"));
+    await expect.element(screen.getByText("const old = 0;")).toBeInTheDocument();
+    await expect.element(box).toHaveValue("Unsent note");
   });
 });
 

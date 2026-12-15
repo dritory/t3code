@@ -92,3 +92,61 @@ export function noteMarksCss(lines: ReadonlyArray<number>): string {
   if (lines.length === 0) return "";
   return `${selectors(lines)}{background-image:radial-gradient(circle, var(--info, #58a6ff) 2px, transparent 2.5px) !important;background-size:6px 6px !important;background-position:left 3px center !important;background-repeat:no-repeat !important;cursor:pointer}`;
 }
+
+export interface ChangeTick {
+  readonly kind: "added" | "modified" | "removed" | "note";
+  /** First line of the run, unique among ticks of one kind. */
+  readonly line: number;
+  /** Where the run starts and how tall it is, as fractions of the whole file. */
+  readonly top: number;
+  readonly height: number;
+}
+
+/**
+ * Ticks for a strip beside the scrollbar, one per run of changed lines. Lines of one kind closer
+ * than a quarter of a percent of the file apart merge, so a rewritten file stays a few ticks.
+ */
+export function changeTicks(
+  marks: FileChangeMarks,
+  noteLines: ReadonlyArray<number>,
+  lineCount: number,
+): ChangeTick[] {
+  const total = Math.max(lineCount, 1);
+  const gap = Math.ceil(total / 400);
+  const runs = (kind: ChangeTick["kind"], lines: ReadonlyArray<number>, span: number) => {
+    const ticks: ChangeTick[] = [];
+    let start = 0;
+    let end = 0;
+    const close = () => {
+      const top = Math.min(start - 1, total) / total;
+      ticks.push({
+        kind,
+        line: start,
+        top,
+        height: Math.min((end - start + span) / total, 1 - top),
+      });
+    };
+    for (const line of [...new Set(lines)].toSorted((a, b) => a - b)) {
+      if (start !== 0 && line - end <= gap) {
+        end = line;
+        continue;
+      }
+      if (start !== 0) close();
+      start = line;
+      end = line;
+    }
+    if (start !== 0) close();
+    return ticks;
+  };
+  return [
+    ...runs("added", marks.added, 1),
+    ...runs("modified", marks.modified, 1),
+    // A removal sits between two lines, so its tick has no height of its own.
+    ...runs(
+      "removed",
+      marks.removed.map((run) => run.afterLine + 1),
+      0,
+    ),
+    ...runs("note", noteLines, 1),
+  ];
+}

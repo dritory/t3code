@@ -161,7 +161,13 @@ import { setMarkdownTaskChecked } from "@t3tools/shared/markdownTaskEdits";
 import type { ChangeBrief, ChangeBriefNote } from "@t3tools/shared/changeBrief";
 import { briefNoteNeedsReader, briefNotesFor } from "../code/changeBrief";
 import { ChangeBriefNoteBody, useBriefKindLabels } from "../code/ChangeBriefNotes";
-import { noteMarksCss, type RemovedLines } from "../code/fileChangeMarks";
+import {
+  changeTicks,
+  noteMarksCss,
+  type ChangeTick,
+  type FileChangeMarks,
+  type RemovedLines,
+} from "../code/fileChangeMarks";
 import { WrittenInTurn } from "../code/WrittenInTurn";
 import { useFileChangeMarks } from "../code/useFileChangeMarks";
 import { FileSaveConflictBanner } from "./FileSaveConflictBanner";
@@ -966,6 +972,8 @@ interface EditableFileSurfaceProps {
   extraCss?: string;
   /** Lines the branch removed, shown between the lines of the file. */
   removedLines?: ReadonlyArray<RemovedLines>;
+  /** What the branch changed, as ticks beside the scrollbar. */
+  scrollMarks?: FileChangeMarks | null;
   /** Leaves out the comment button that follows the pointer; a line number still starts a comment. */
   quietGutter?: boolean;
   /** Leaves out the comments already written on the file; one being written still shows. */
@@ -1019,6 +1027,7 @@ function EditableFileSurface({
   onEditorChange,
   extraCss,
   removedLines = NO_REMOVED_LINES,
+  scrollMarks = null,
   quietGutter = false,
   hideComments = false,
   briefNotes = NO_BRIEF_NOTES,
@@ -1118,23 +1127,50 @@ function EditableFileSurface({
     briefNotes.map((note) => clampLine(note.line ?? 1)).filter((line) => !noteLines.includes(line)),
   );
   const viewerCss = [extraCss, quietNoteCss].filter(Boolean).join("\n");
+  const ticks = scrollMarks
+    ? changeTicks(
+        scrollMarks,
+        briefNotes.map((note) => clampLine(note.line ?? 1)),
+        lineCount,
+      )
+    : [];
+  const derivedLines = [
+    ...new Set([...removedLines.map((run) => clampLine(run.afterLine)), ...noteLines]),
+  ];
+  const withDerived = (
+    lineNumber: number,
+    entries: FileCommentAnnotationEntry[],
+  ): FileCommentLineAnnotation => {
+    const removed = removedLines
+      .filter((run) => clampLine(run.afterLine) === lineNumber)
+      .flatMap((run) => run.lines);
+    const notes = openNotes.filter((note) => clampLine(note.line ?? 1) === lineNumber);
+    return {
+      lineNumber,
+      metadata: {
+        entries,
+        ...(removed.length > 0 ? { removed } : {}),
+        ...(notes.length > 0 ? { briefNotes: notes } : {}),
+      },
+    };
+  };
+  // The viewer keys annotations by their index, so an annotation added before a comment being
+  // written remounts it and its text is lost. Comments come first; what the diff and the brief
+  // add to a commented line joins that line's annotation, drawn above its comments.
+  const mergedLines = new Set<number>();
   const shownAnnotations: FileCommentLineAnnotation[] =
-    removedLines.length === 0 && noteLines.length === 0
+    derivedLines.length === 0
       ? lineAnnotations
       : [
-          ...removedLines.map((run) => ({
-            lineNumber: clampLine(run.afterLine),
-            metadata: { entries: [], removed: run.lines },
-          })),
-          ...noteLines.map((lineNumber) => ({
-            lineNumber,
-            metadata: {
-              entries: [],
-              briefNotes: openNotes.filter((note) => clampLine(note.line ?? 1) === lineNumber),
-            },
-          })),
-          // Last, so a comment sits under the note it answers.
-          ...lineAnnotations,
+          ...lineAnnotations.map((annotation) => {
+            const line = annotation.lineNumber;
+            if (mergedLines.has(line) || !derivedLines.includes(line)) return annotation;
+            mergedLines.add(line);
+            return withDerived(line, annotation.metadata.entries);
+          }),
+          ...derivedLines
+            .filter((line) => !mergedLines.has(line))
+            .map((line) => withDerived(line, [])),
         ];
   const handleEditChange = ({
     file,
@@ -1157,11 +1193,9 @@ function EditableFileSurface({
     changeFileSaveSession(saveTarget, file.contents);
     if (!nextLineAnnotations) return;
     if (nextLineAnnotations === shownAnnotations) return;
+    // Remapping keeps only the entries, so what the diff and the brief added falls away.
     const remapped = remapFileCommentAnnotations(
-      nextLineAnnotations.filter(
-        (annotation) =>
-          annotation.metadata.removed === undefined && annotation.metadata.briefNotes === undefined,
-      ),
+      nextLineAnnotations.filter((annotation) => annotation.metadata.entries.length > 0),
     );
     // The editor hands back the array it was given until an edit moves an annotation.
     setLineAnnotations((current) => (current === nextLineAnnotations ? current : remapped));
@@ -1319,7 +1353,7 @@ function EditableFileSurface({
   return (
     <EditProvider createEditor={createFileEditor}>
       <FileSaveConflictBanner target={saveTarget} onLoad={showFileOnDisk} />
-      <div ref={surfaceRef} className="flex min-h-0 flex-1" {...fileSaveScopeProps}>
+      <div ref={surfaceRef} className="relative flex min-h-0 flex-1" {...fileSaveScopeProps}>
         <Virtualizer
           className="file-preview-virtualizer min-h-0 flex-1 overflow-auto"
           config={{
@@ -1351,83 +1385,134 @@ function EditableFileSurface({
             selectedLines={selectedRange}
             lineAnnotations={shownAnnotations}
             renderAnnotation={(annotation) => {
-              if (annotation.metadata.removed) {
-                return <RemovedLinesBlock lines={annotation.metadata.removed} />;
-              }
-              if (annotation.metadata.briefNotes) {
-                return (
-                  <div className="mr-20 flex flex-col gap-1.5 border-l-2 border-info/60 bg-info/6 py-1.5 pr-3 pl-3 font-sans">
-                    {annotation.metadata.briefNotes.map((note) => (
-                      <div key={`${note.kind}:${note.text}`} className="flex items-start gap-2">
-                        <span className="min-w-0 flex-1">
-                          <ChangeBriefNoteBody note={note} label={briefKindLabels[note.kind]} />
-                        </span>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="xs"
-                          className="shrink-0"
-                          onClick={() =>
-                            beginComment(
-                              { start: annotation.lineNumber, end: annotation.lineNumber },
-                              `${briefKindLabels[note.kind]}: ${note.text}`,
-                            )
-                          }
-                        >
-                          <T>Reply</T>
-                        </Button>
-                      </div>
-                    ))}
-                  </div>
-                );
-              }
+              const { removed, briefNotes: notes } = annotation.metadata;
               // Sent comments stay annotated so a failed send can restore them at remapped lines.
               const entries = promptFileCommentEntries(
                 annotation.metadata.entries,
                 promptCommentIds,
               ).filter((entry) => !hideComments || entry.kind === "draft");
-              if (entries.length === 0) return null;
+              if (!removed && !notes && entries.length === 0) return null;
               return (
-                <div className="sticky left-0 max-w-(--file-annotation-width) py-1">
-                  {entries.map((entry) => (
-                    <DiffCommentAnnotation
-                      key={entry.id}
-                      environmentId={environmentId}
-                      projectId={projectId}
-                      ownerKey={JSON.stringify([
-                        environmentId,
-                        composerDraftTarget,
-                        relativePath,
-                        entry.id,
-                      ])}
-                      kind={entry.kind}
-                      rangeLabel={formatFileCommentRange(entry.startLine, entry.endLine, messages)}
-                      text={entry.text}
-                      onCancel={() => removeAnnotationEntry(entry.id)}
-                      onComment={(text) => submitAnnotationEntry(entry.id, text)}
-                      onDelete={() => removeAnnotationEntry(entry.id)}
-                      aside={
-                        originThreadRef && entry.kind === "draft" ? (
-                          <WrittenInTurn
-                            threadRef={originThreadRef}
-                            cwd={cwd}
-                            relativePath={relativePath}
-                            lines={(editedContents ?? externalFile.contents)
-                              .split(/\r\n|\r|\n/)
-                              .slice(entry.startLine - 1, entry.endLine)}
-                          />
-                        ) : undefined
-                      }
-                    />
-                  ))}
-                </div>
+                <>
+                  {removed ? <RemovedLinesBlock lines={removed} /> : null}
+                  {notes ? (
+                    <div className="mr-20 flex flex-col gap-1.5 border-l-2 border-info/60 bg-info/6 py-1.5 pr-3 pl-3 font-sans">
+                      {notes.map((note) => (
+                        <div key={`${note.kind}:${note.text}`} className="flex items-start gap-2">
+                          <span className="min-w-0 flex-1">
+                            <ChangeBriefNoteBody note={note} label={briefKindLabels[note.kind]} />
+                          </span>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="xs"
+                            className="shrink-0"
+                            onClick={() =>
+                              beginComment(
+                                { start: annotation.lineNumber, end: annotation.lineNumber },
+                                `${briefKindLabels[note.kind]}: ${note.text}`,
+                              )
+                            }
+                          >
+                            <T>Reply</T>
+                          </Button>
+                        </div>
+                      ))}
+                    </div>
+                  ) : null}
+                  {entries.length > 0 ? (
+                    <div className="sticky left-0 max-w-(--file-annotation-width) py-1">
+                      {entries.map((entry) => (
+                        <DiffCommentAnnotation
+                          key={entry.id}
+                          environmentId={environmentId}
+                          projectId={projectId}
+                          ownerKey={JSON.stringify([
+                            environmentId,
+                            composerDraftTarget,
+                            relativePath,
+                            entry.id,
+                          ])}
+                          kind={entry.kind}
+                          rangeLabel={formatFileCommentRange(
+                            entry.startLine,
+                            entry.endLine,
+                            messages,
+                          )}
+                          text={entry.text}
+                          onCancel={() => removeAnnotationEntry(entry.id)}
+                          onComment={(text) => submitAnnotationEntry(entry.id, text)}
+                          onDelete={() => removeAnnotationEntry(entry.id)}
+                          aside={
+                            originThreadRef && entry.kind === "draft" ? (
+                              <WrittenInTurn
+                                threadRef={originThreadRef}
+                                cwd={cwd}
+                                relativePath={relativePath}
+                                lines={(editedContents ?? externalFile.contents)
+                                  .split(/\r\n|\r|\n/)
+                                  .slice(entry.startLine - 1, entry.endLine)}
+                              />
+                            ) : undefined
+                          }
+                        />
+                      ))}
+                    </div>
+                  ) : null}
+                </>
               );
             }}
             className="min-h-full"
           />
         </Virtualizer>
+        <ChangeScrollTicks ticks={ticks} />
       </div>
     </EditProvider>
+  );
+}
+
+const CHANGE_TICK_CLASS: Record<ChangeTick["kind"], string> = {
+  added: "bg-diff-addition-foreground",
+  modified: "bg-info",
+  removed: "bg-diff-deletion-foreground",
+  note: "bg-info",
+};
+
+/** Lies over the scrollbar track, outside the scrolled content, so scrolling never touches it. */
+function ChangeScrollTicks({ ticks }: { ticks: ReadonlyArray<ChangeTick> }) {
+  const stripRef = useRef<HTMLDivElement>(null);
+  const [scrolls, setScrolls] = useState(false);
+  const hasTicks = ticks.length > 0;
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- measures whether the file is taller than its view; a file seen whole needs no map
+  useEffect(() => {
+    const scroller = stripRef.current?.previousElementSibling;
+    if (!hasTicks || !scroller) return;
+    const measure = () => setScrolls(scroller.scrollHeight > scroller.clientHeight + 1);
+    measure();
+    const content = scroller.firstElementChild;
+    return observeResize(content ? [scroller, content] : scroller, measure);
+  }, [hasTicks]);
+  return (
+    <div
+      ref={stripRef}
+      aria-hidden="true"
+      className={cn(
+        "pointer-events-none absolute inset-y-0 right-0 w-(--app-scrollbar-width) opacity-45",
+        !(hasTicks && scrolls) && "hidden",
+      )}
+    >
+      {ticks.map((tick) => (
+        <span
+          key={`${tick.kind}:${tick.line}`}
+          className={cn("absolute inset-x-0 min-h-0.5", CHANGE_TICK_CLASS[tick.kind])}
+          // A removal after the last line still shows, above the bottom edge.
+          style={{
+            top: `min(${tick.top * 100}%, 100% - 0.125rem)`,
+            height: `${tick.height * 100}%`,
+          }}
+        />
+      ))}
+    </div>
   );
 }
 
@@ -2354,6 +2439,7 @@ function FilePreviewPanelContent({
                   onEditorChange={handleEditorChangeStable}
                   extraCss={viewOptions.marks ? changeMarks.css : ""}
                   removedLines={viewOptions.removed ? changeMarks.removed : NO_REMOVED_LINES}
+                  scrollMarks={viewOptions.marks ? changeMarks.marks : null}
                   quietGutter={changeMarksRevision !== undefined && !viewOptions.commentButton}
                   hideComments={changeMarksRevision !== undefined && !viewOptions.comments}
                   briefNotes={viewOptions.notes ? briefNotes : NO_BRIEF_NOTES}

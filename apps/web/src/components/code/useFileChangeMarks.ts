@@ -6,15 +6,21 @@ import { selectThreadBranchBaseRef, useDiffPanelStore } from "~/diffPanelStore";
 import { useEnvironmentQuery } from "~/state/query";
 import { reviewEnvironment } from "~/state/review";
 
-import { fileChangeMarks, fileChangeMarksCss, type RemovedLines } from "./fileChangeMarks";
+import {
+  fileChangeMarks,
+  fileChangeMarksCss,
+  type FileChangeMarks,
+  type RemovedLines,
+} from "./fileChangeMarks";
 import { useThreadChanges } from "./useThreadChanges";
 
 export interface FileChangeMarksView {
   readonly css: string;
   readonly removed: ReadonlyArray<RemovedLines>;
+  readonly marks: FileChangeMarks | null;
 }
 
-const NO_MARKS: FileChangeMarksView = { css: "", removed: [] };
+const NO_MARKS: FileChangeMarksView = { css: "", removed: [], marks: null };
 
 /**
  * What the thread's branch changed in an open file: CSS for its gutter and the lines it removed.
@@ -75,5 +81,5 @@ export function useFileChangeMarks(input: {
   // A new file is all additions, which marks nothing worth seeing.
   if (file === undefined || file.changeType === "new" || !diff) return NO_MARKS;
   const marks = fileChangeMarks(diff);
-  return { css: fileChangeMarksCss(marks), removed: marks.removed };
+  return { css: fileChangeMarksCss(marks), removed: marks.removed, marks };
 }
