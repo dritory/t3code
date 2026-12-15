@@ -5,11 +5,15 @@ import type {
 } from "@t3tools/shared/changeBrief";
 import { T, useGT } from "gt-react";
 import { ChevronDownIcon, ChevronRightIcon } from "lucide-react";
+import { Schema } from "effect";
 import { useState } from "react";
 
+import { useLocalStorage } from "~/hooks/useLocalStorage";
 import { cn } from "~/lib/utils";
 
 import { BRIEF_KIND_CLASS, BRIEF_KIND_ORDER } from "./changeBrief";
+
+const BRIEF_FOLD_STORAGE_KEY = "t3code:change-brief-folded";
 
 export function useBriefKindLabels(): Record<ChangeBriefNoteKind, string> {
   const gt = useGT();
@@ -61,7 +65,15 @@ export function ChangeBriefSection({
   onOpenNote: (note: ChangeBriefNote) => void;
 }) {
   const labels = useBriefKindLabels();
-  const [folded, setFolded] = useState(false);
+  const urgent = brief.notes.some((note) => note.kind === "yours" || note.kind === "unsure");
+  const [storedFold, setStoredFold] = useLocalStorage(BRIEF_FOLD_STORAGE_KEY, true, Schema.Boolean);
+  // A brief holding something left for the reader or doubted opens itself, whatever was stored.
+  const [chosenFold, setChosenFold] = useState<boolean | null>(null);
+  const folded = chosenFold ?? (urgent ? false : storedFold);
+  const setFolded = (next: boolean) => {
+    setChosenFold(next);
+    if (!urgent) setStoredFold(next);
+  };
   const FoldIcon = folded ? ChevronRightIcon : ChevronDownIcon;
   const notes = BRIEF_KIND_ORDER.flatMap((kind) =>
     brief.notes.filter((note) => note.kind === kind),

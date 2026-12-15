@@ -159,9 +159,9 @@ import {
 } from "./filePreviewMode";
 import { setMarkdownTaskChecked } from "@t3tools/shared/markdownTaskEdits";
 import type { ChangeBrief, ChangeBriefNote } from "@t3tools/shared/changeBrief";
-import { briefNotesFor } from "../code/changeBrief";
+import { briefNoteNeedsReader, briefNotesFor } from "../code/changeBrief";
 import { ChangeBriefNoteBody, useBriefKindLabels } from "../code/ChangeBriefNotes";
-import type { RemovedLines } from "../code/fileChangeMarks";
+import { noteMarksCss, type RemovedLines } from "../code/fileChangeMarks";
 import { useFileChangeMarks } from "../code/useFileChangeMarks";
 import { FileSaveConflictBanner } from "./FileSaveConflictBanner";
 import { changeFileSaveSession, useFileSaveSession } from "./fileSaveSessions";
@@ -971,6 +971,7 @@ interface EditableFileSurfaceProps {
   hideComments?: boolean;
   /** Notes from the agent's brief that name a line of this file. */
   briefNotes?: ReadonlyArray<ChangeBriefNote>;
+  revealLine?: number | null;
 }
 
 const NO_REMOVED_LINES: ReadonlyArray<RemovedLines> = [];
@@ -1016,6 +1017,7 @@ function EditableFileSurface({
   quietGutter = false,
   hideComments = false,
   briefNotes = NO_BRIEF_NOTES,
+  revealLine = null,
 }: EditableFileSurfaceProps) {
   const briefKindLabels = useBriefKindLabels();
   const diffThemeName = useDiffThemeName(resolvedTheme);
@@ -1089,7 +1091,27 @@ function EditableFileSurface({
 
   const lineCount = externalFile.contents.split("\n").length;
   const clampLine = (line: number) => Math.min(Math.max(line, 1), lineCount);
-  const noteLines = [...new Set(briefNotes.map((note) => clampLine(note.line ?? 1)))];
+  // Until the reader selects something, the line they were sent to counts as selected.
+  const revealed = selectionOverride?.revealRequestId === revealRequestId ? null : revealLine;
+  const selectionFrom = selectedRange
+    ? Math.min(selectedRange.start, selectedRange.end)
+    : (revealed ?? 0);
+  const selectionTo = selectedRange
+    ? Math.max(selectedRange.start, selectedRange.end)
+    : (revealed ?? 0);
+  // A note that only explains the change stays a dot in the margin until its line is selected.
+  const openNotes = briefNotes.filter((note) => {
+    const line = clampLine(note.line ?? 1);
+    return (
+      briefNoteNeedsReader(note.kind) ||
+      (clampLine(selectionFrom) <= line && line <= clampLine(selectionTo) && selectionTo > 0)
+    );
+  });
+  const noteLines = [...new Set(openNotes.map((note) => clampLine(note.line ?? 1)))];
+  const quietNoteCss = noteMarksCss(
+    briefNotes.map((note) => clampLine(note.line ?? 1)).filter((line) => !noteLines.includes(line)),
+  );
+  const viewerCss = [extraCss, quietNoteCss].filter(Boolean).join("\n");
   const shownAnnotations: FileCommentLineAnnotation[] =
     removedLines.length === 0 && noteLines.length === 0
       ? lineAnnotations
@@ -1102,7 +1124,7 @@ function EditableFileSurface({
             lineNumber,
             metadata: {
               entries: [],
-              briefNotes: briefNotes.filter((note) => clampLine(note.line ?? 1) === lineNumber),
+              briefNotes: openNotes.filter((note) => clampLine(note.line ?? 1) === lineNumber),
             },
           })),
           // Last, so a comment sits under the note it answers.
@@ -1303,8 +1325,8 @@ function EditableFileSurface({
               theme: diffThemeName,
               preferredHighlighter: PREFERRED_HIGHLIGHTER,
               themeType: resolvedTheme,
-              unsafeCSS: extraCss
-                ? `${FILE_LINK_REVEAL_UNSAFE_CSS}\n${extraCss}`
+              unsafeCSS: viewerCss
+                ? `${FILE_LINK_REVEAL_UNSAFE_CSS}\n${viewerCss}`
                 : FILE_LINK_REVEAL_UNSAFE_CSS,
               onPostRender: handlePostRender,
             }}
@@ -2305,6 +2327,7 @@ function FilePreviewPanelContent({
                   quietGutter={changeMarksRevision !== undefined && !viewOptions.commentButton}
                   hideComments={changeMarksRevision !== undefined && !viewOptions.comments}
                   briefNotes={viewOptions.notes ? briefNotes : NO_BRIEF_NOTES}
+                  revealLine={revealLine}
                 />
               </DiffWorkerPoolProvider>
             )

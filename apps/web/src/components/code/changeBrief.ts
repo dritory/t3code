@@ -59,6 +59,11 @@ export const BRIEF_KIND_ORDER: ReadonlyArray<ChangeBriefNoteKind> = [
   "claim",
 ];
 
+/** Kinds that ask something of the reader; a decision or a claim only explains the change. */
+export function briefNoteNeedsReader(kind: ChangeBriefNoteKind): boolean {
+  return kind === "yours" || kind === "unsure" || kind === "assumption";
+}
+
 export const BRIEF_KIND_CLASS: Record<ChangeBriefNoteKind, string> = {
   yours: "text-primary",
   unsure: "text-destructive",

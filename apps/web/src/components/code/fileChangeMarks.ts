@@ -86,3 +86,9 @@ export function fileChangeMarksCss(marks: FileChangeMarks): string {
   }
   return rules.join("\n");
 }
+
+/** A dot at the start of the line-number cell, where the agent left a note that is not shown. */
+export function noteMarksCss(lines: ReadonlyArray<number>): string {
+  if (lines.length === 0) return "";
+  return `${selectors(lines)}{background-image:radial-gradient(circle, var(--info, #58a6ff) 2px, transparent 2.5px) !important;background-size:6px 6px !important;background-position:left 3px center !important;background-repeat:no-repeat !important;cursor:pointer}`;
+}
