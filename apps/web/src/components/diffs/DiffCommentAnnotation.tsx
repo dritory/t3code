@@ -45,6 +45,8 @@ interface DiffCommentAnnotationProps {
   focusOnMount?: boolean;
   /** Set only for pull request comments, where `@` completes the repository's users. */
   completionScope?: PullRequestCompletionScope | null;
+  /** A quiet line above a draft's text, about the lines it comments on. */
+  aside?: ReactNode;
 }
 
 export function DiffCommentAnnotation({
@@ -64,6 +66,7 @@ export function DiffCommentAnnotation({
   secondaryAction,
   focusOnMount = true,
   completionScope = null,
+  aside,
 }: DiffCommentAnnotationProps) {
   const gt = useGT();
   const messages = useMessages();
@@ -148,6 +151,7 @@ export function DiffCommentAnnotation({
         else onCancel();
       }}
     >
+      {aside}
       <PullRequestMarkdownTextarea
         ref={textareaRef}
         completionScope={completionScope}

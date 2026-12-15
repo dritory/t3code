@@ -162,6 +162,7 @@ import type { ChangeBrief, ChangeBriefNote } from "@t3tools/shared/changeBrief";
 import { briefNoteNeedsReader, briefNotesFor } from "../code/changeBrief";
 import { ChangeBriefNoteBody, useBriefKindLabels } from "../code/ChangeBriefNotes";
 import { noteMarksCss, type RemovedLines } from "../code/fileChangeMarks";
+import { WrittenInTurn } from "../code/WrittenInTurn";
 import { useFileChangeMarks } from "../code/useFileChangeMarks";
 import { FileSaveConflictBanner } from "./FileSaveConflictBanner";
 import { changeFileSaveSession, useFileSaveSession } from "./fileSaveSessions";
@@ -972,6 +973,8 @@ interface EditableFileSurfaceProps {
   /** Notes from the agent's brief that name a line of this file. */
   briefNotes?: ReadonlyArray<ChangeBriefNote>;
   revealLine?: number | null;
+  /** The thread whose turn wrote the lines a draft comments on is named in the draft. */
+  originThreadRef?: ScopedThreadRef | undefined;
 }
 
 const NO_REMOVED_LINES: ReadonlyArray<RemovedLines> = [];
@@ -1018,6 +1021,7 @@ function EditableFileSurface({
   hideComments = false,
   briefNotes = NO_BRIEF_NOTES,
   revealLine = null,
+  originThreadRef,
 }: EditableFileSurfaceProps) {
   const briefKindLabels = useBriefKindLabels();
   const diffThemeName = useDiffThemeName(resolvedTheme);
@@ -1388,6 +1392,18 @@ function EditableFileSurface({
                       onCancel={() => removeAnnotationEntry(entry.id)}
                       onComment={(text) => submitAnnotationEntry(entry.id, text)}
                       onDelete={() => removeAnnotationEntry(entry.id)}
+                      aside={
+                        originThreadRef && entry.kind === "draft" ? (
+                          <WrittenInTurn
+                            threadRef={originThreadRef}
+                            cwd={cwd}
+                            relativePath={relativePath}
+                            lines={(editedContents ?? externalFile.contents)
+                              .split(/\r\n|\r|\n/)
+                              .slice(entry.startLine - 1, entry.endLine)}
+                          />
+                        ) : undefined
+                      }
                     />
                   ))}
                 </div>
@@ -2328,6 +2344,7 @@ function FilePreviewPanelContent({
                   hideComments={changeMarksRevision !== undefined && !viewOptions.comments}
                   briefNotes={viewOptions.notes ? briefNotes : NO_BRIEF_NOTES}
                   revealLine={revealLine}
+                  originThreadRef={inCodeLayout ? threadRef : undefined}
                 />
               </DiffWorkerPoolProvider>
             )

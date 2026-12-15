@@ -81,7 +81,7 @@ export function subscribeReadAloudAway(listener: () => void) {
   };
 }
 
-/** The timeline lends this a way to scroll a reply back in after virtualization dropped it. */
+/** The timeline lends this a way to scroll a message back in after virtualization dropped it. */
 export function setReadAloudRevealer(next: (id: string) => boolean) {
   revealers.add(next);
   return () => {
@@ -89,14 +89,20 @@ export function setReadAloudRevealer(next: (id: string) => boolean) {
   };
 }
 
+/** Scrolls the timeline showing message `id` (`<thread key>:<message id>`) to it; false if none does. */
+export function revealTimelineMessage(id: string): boolean {
+  for (const reveal of revealers) {
+    if (reveal(id)) return true;
+  }
+  return false;
+}
+
 /** Brings the word being read back into view and lets the thread follow it again. */
 export function returnToReadAloud() {
   if (!readingId) return;
   userScrolledAt = null;
   if (readingRange?.startContainer.isConnected) return follow(readingRange, true);
-  for (const reveal of revealers) {
-    if (reveal(readingId)) return;
-  }
+  revealTimelineMessage(readingId);
 }
 
 const supported = () =>

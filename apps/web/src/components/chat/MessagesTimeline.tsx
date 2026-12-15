@@ -753,7 +753,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
   });
   const rows = useStableRows(rawRows, listIdentityKey);
   const readAloudSettings = useClientSettings((settings) => settings.readAloud);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Lends the read-aloud player a way back to a reply that virtualization unmounted.
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Lends read aloud and the code column a way to a message that virtualization unmounted.
   useEffect(
     () =>
       setReadAloudRevealer((id) => {
