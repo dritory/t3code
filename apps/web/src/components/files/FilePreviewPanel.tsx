@@ -63,6 +63,7 @@ import {
   useRef,
   useState,
   type ComponentProps,
+  type KeyboardEvent as ReactKeyboardEvent,
   type RefObject,
 } from "react";
 
@@ -81,7 +82,7 @@ import { getLocalStorageItem, setLocalStorageItem, useLocalStorage } from "~/hoo
 import { useDiffThemeName } from "~/lib/diffRendering";
 import { observeResize } from "~/lib/observeResize";
 import { PREFERRED_HIGHLIGHTER } from "~/lib/syntaxHighlighting";
-import { cn } from "~/lib/utils";
+import { cn, isMacPlatform } from "~/lib/utils";
 import { requestWorkspaceFocus } from "~/lib/workspaceFocus";
 import type { ChatFileAttachment } from "~/types";
 import { isHostPath } from "@t3tools/shared/path";
@@ -996,6 +997,8 @@ const DEFAULT_FILE_VIEW_OPTIONS: typeof FileViewOptions.Type = {
 };
 const FILE_VIEW_OPTION_KEYS = ["marks", "removed", "notes", "comments", "commentButton"] as const;
 const NO_BRIEF_NOTES: ReadonlyArray<ChangeBriefNote> = [];
+/** Room the line numbers and the scrollbar take beside the code. */
+const FILE_GUTTER_ALLOWANCE = 72;
 
 interface FileSelectionOverride {
   revealRequestId: number;
@@ -1278,11 +1281,44 @@ function EditableFileSurface({
       onDismiss: () => setSelectedRange(null),
     });
   }, [hasOpenCommentForm, setSelectedRange]);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- measures the surface so a comment box under a long line stays as wide as the visible code
+  useEffect(() => {
+    const root = surfaceRef.current;
+    if (!root) return;
+    const measure = () =>
+      root.style.setProperty(
+        "--file-annotation-width",
+        `${Math.max(root.clientWidth - FILE_GUTTER_ALLOWANCE, 0)}px`,
+      );
+    measure();
+    return observeResize(root, measure);
+  }, []);
   const handleLineSelectionEnd = (range: SelectedLineRange | null) => {
     setSelectedRange(range);
     if (range) {
       beginComment(range);
     }
+  };
+
+  // Ctrl/Cmd+I opens the comment box for the lines the caret or text selection touches.
+  const commentOnEditorSelection = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+    const mod = isMacPlatform(navigator.platform) ? event.metaKey : event.ctrlKey;
+    if (!mod || event.shiftKey || event.altKey || event.key.toLowerCase() !== "i") return;
+    const selection = editorRef.current?.getViewState().selections?.at(-1);
+    if (selection === undefined || hasOpenCommentForm) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const empty =
+      selection.start.line === selection.end.line &&
+      selection.start.character === selection.end.character;
+    // A selection ending at the start of a line does not include that line.
+    const endLine =
+      !empty && selection.end.character === 0 && selection.end.line > selection.start.line
+        ? selection.end.line - 1
+        : selection.end.line;
+    const range = { start: selection.start.line + 1, end: endLine + 1 };
+    setSelectedRange(range);
+    beginComment(range);
   };
 
   const handlePostRender: FilePostRender = (fileContainer, instance, phase) => {
@@ -1305,7 +1341,12 @@ function EditableFileSurface({
   return (
     <EditProvider createEditor={createFileEditor}>
       <FileSaveConflictBanner target={saveTarget} onLoad={showFileOnDisk} />
-      <div ref={surfaceRef} className="flex min-h-0 flex-1" {...fileSaveScopeProps}>
+      <div
+        ref={surfaceRef}
+        className="flex min-h-0 flex-1"
+        onKeyDownCapture={commentOnEditorSelection}
+        {...fileSaveScopeProps}
+      >
         <Virtualizer
           className="file-preview-virtualizer min-h-0 flex-1 overflow-auto"
           config={{
@@ -1374,7 +1415,7 @@ function EditableFileSurface({
               ).filter((entry) => !hideComments || entry.kind === "draft");
               if (entries.length === 0) return null;
               return (
-                <div className="py-1">
+                <div className="sticky left-0 max-w-(--file-annotation-width) py-1">
                   {entries.map((entry) => (
                     <DiffCommentAnnotation
                       key={entry.id}
