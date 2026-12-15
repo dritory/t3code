@@ -2092,7 +2092,7 @@ export default function DiffPanel({
                     }}
                     options={{
                       diffStyle: diffLayout === "split" ? "split" : "unified",
-                      lineDiffType: "none",
+                      lineDiffType: "word-alt",
                       overflow: wordWrap ? "wrap" : "scroll",
                       theme: diffThemeName,
                       preferredHighlighter: PREFERRED_HIGHLIGHTER,

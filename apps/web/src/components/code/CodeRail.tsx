@@ -358,12 +358,7 @@ const CodeRail = memo(function CodeRail(props: CodeRailProps) {
                             "flex h-7 shrink-0 items-center gap-1.5 rounded-md px-2 text-left text-xs outline-hidden hover:bg-foreground/7 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
                             shown && "bg-foreground/12",
                           )}
-                          onClick={() => {
-                            // The file itself, with its changed lines marked, reads better than its diff.
-                            if (workspacePath !== null && status !== "deleted")
-                              props.onOpenFile(workspacePath);
-                            else props.onShowChanges(file.path);
-                          }}
+                          onClick={() => props.onShowChanges(file.path)}
                         >
                           <PierreEntryIcon pathValue={file.path} kind="file" theme={theme} />
                           <span
