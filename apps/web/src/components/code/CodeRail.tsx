@@ -1,4 +1,5 @@
 import type { GitStatus } from "@pierre/trees";
+import type { ThreadGitRepository } from "@t3tools/client-runtime/state/thread-repositories";
 import type { EnvironmentId, ReviewDiffFileStat, ScopedThreadRef } from "@t3tools/contracts";
 import { T, useGT } from "gt-react";
 import type { ChangeBrief } from "@t3tools/shared/changeBrief";
@@ -17,13 +18,18 @@ import { type CSSProperties, memo, useState } from "react";
 
 import { Button } from "~/components/ui/button";
 import { SharedTooltipTrigger } from "~/components/ui/shared-tooltip";
-import { resolveDiffPathForWorkspace } from "~/diffFileActions";
-import { selectThreadDiffPanelSelection, useDiffPanelStore } from "~/diffPanelStore";
+import { joinDiffFilePath, resolveDiffPathForWorkspace } from "~/diffFileActions";
+import {
+  selectThreadDiffPanelSelection,
+  selectThreadGitRepositoryPath,
+  useDiffPanelStore,
+} from "~/diffPanelStore";
 import { useLocalStorage } from "~/hooks/useLocalStorage";
 import { isElectron } from "~/env";
 import { RESIZABLE_WIDTH_PROPERTY, useResizableWidth } from "~/hooks/useResizableWidth";
 import { useRenderedAppearance } from "~/hooks/useTheme";
 import { cn } from "~/lib/utils";
+import { useProject, useQuietThreadShell } from "~/state/entities";
 import { workspaceAreaProps } from "~/lib/workspaceFocus";
 import type { FileTabMode } from "~/rightPanelStore";
 import { COLLAPSED_SIDEBAR_TITLEBAR_INSET_CLASS } from "~/workspaceTitlebar";
@@ -41,6 +47,7 @@ import { ContentSearch, EMPTY_CONTENT_SEARCH } from "./ContentSearch";
 import { FilesColumnToggle } from "./FilesColumnToggle";
 import { RunningSection } from "./RunningSection";
 import { useThreadChanges } from "./useThreadChanges";
+import { diffGitRepository, useThreadGitRepositories } from "./useThreadGitRepositories";
 
 const CODE_RAIL_WIDTH_STORAGE_KEY = "t3code:code-rail-width";
 const CODE_RAIL_MIN_WIDTH = 220;
@@ -100,13 +107,203 @@ const STATUS_CLASS: Partial<Record<GitStatus, string>> = {
   deleted: "text-diff-deletion-foreground",
 };
 
+/** One changed file in the Changes list. */
+function ChangeRow(props: {
+  readonly file: ReviewDiffFileStat;
+  readonly status: GitStatus;
+  readonly attention: ReturnType<typeof briefAttention>;
+  readonly shown: boolean;
+  readonly agentEditing: boolean;
+  readonly onSelect: () => void;
+}) {
+  const gt = useGT();
+  const theme = useRenderedAppearance();
+  const { file, status } = props;
+  const slash = file.path.lastIndexOf("/");
+  const name = slash === -1 ? file.path : file.path.slice(slash + 1);
+  const directory = slash === -1 ? "" : file.path.slice(0, slash);
+  const statusLabel: Partial<Record<GitStatus, string>> = {
+    added: gt`Added`,
+    deleted: gt`Deleted`,
+    modified: gt`Modified`,
+    renamed: gt`Renamed`,
+  };
+  return (
+    <button
+      type="button"
+      aria-current={props.shown ? "true" : undefined}
+      className={cn(
+        "flex h-7 shrink-0 items-center gap-1.5 rounded-md px-2 text-left text-xs outline-hidden hover:bg-foreground/7 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
+        props.shown && "bg-foreground/12",
+      )}
+      onClick={props.onSelect}
+    >
+      <PierreEntryIcon pathValue={file.path} kind="file" theme={theme} />
+      <span
+        aria-label={`${name}, ${statusLabel[status] ?? ""}`}
+        className={cn(
+          "shrink-0 truncate",
+          STATUS_CLASS[status],
+          status === "deleted" && "line-through",
+        )}
+      >
+        {name}
+      </span>
+      <span className="min-w-0 flex-1 truncate text-muted-foreground">{directory}</span>
+      {props.agentEditing ? (
+        <span
+          role="img"
+          aria-label={gt`The agent is editing this file`}
+          className="size-1.5 shrink-0 rounded-full bg-primary"
+        />
+      ) : null}
+      {props.attention === "read" ? (
+        <EyeIcon
+          role="img"
+          aria-label={gt`The agent says to read this closely`}
+          className="size-3 shrink-0 text-warning-foreground"
+        />
+      ) : null}
+      <DiffStatLabel
+        additions={file.additions}
+        deletions={file.deletions}
+        layout="inline"
+        className="shrink-0 text-2xs"
+      />
+    </button>
+  );
+}
+
+/** Names the repository the rows below it belong to, once the list spans more than one. */
+function RepositoryHeading(props: { readonly name: string; readonly className?: string }) {
+  return (
+    <h3
+      className={cn(
+        "mt-1 flex h-6 shrink-0 items-center px-2 text-2xs font-medium text-muted-foreground",
+        props.className,
+      )}
+    >
+      <span className="min-w-0 truncate">{props.name}</span>
+    </h3>
+  );
+}
+
+interface BesideRepositoriesProps {
+  readonly environmentId: EnvironmentId;
+  readonly threadRef: ScopedThreadRef;
+  readonly cwd: string;
+  readonly workspaceRevision: string | null;
+  readonly threadFolderIsRepo: boolean;
+  readonly brief: ChangeBrief | null;
+  readonly activeFilePath: string | null;
+  readonly agentEditPath: string | null;
+  readonly onShowChanges: (path: string | null) => void;
+}
+
+/**
+ * The changes of the thread's other repositories (nested or tracked ones), as the diff panel's
+ * repository menu lists them. Mounted only while the Changes view shows.
+ */
+function BesideRepositoryChanges(props: BesideRepositoriesProps) {
+  const thread = useQuietThreadShell(props.threadRef);
+  const project = useProject(
+    thread === null ? null : { environmentId: props.environmentId, projectId: thread.projectId },
+  );
+  const { repositories, changed } = useThreadGitRepositories({
+    environmentId: props.environmentId,
+    threadRef: props.threadRef,
+    projectId: thread?.projectId ?? null,
+    worktreePath: thread?.worktreePath ?? null,
+    threadCwd: props.cwd,
+    tracksFolders: (project?.trackedFolders?.length ?? 0) > 0,
+    enabled: true,
+  });
+  const savedRepositoryPath = useDiffPanelStore((state) =>
+    selectThreadGitRepositoryPath(state, props.threadRef),
+  );
+  const diffRepository = diffGitRepository(
+    repositories,
+    savedRepositoryPath,
+    props.threadFolderIsRepo,
+  );
+  return (
+    <>
+      {repositories
+        .filter((repository) => repository.cwd !== props.cwd)
+        .map((repository) => (
+          <RepositoryChanges
+            key={repository.repositoryPath}
+            {...props}
+            repository={repository}
+            diffSelected={diffRepository?.repositoryPath === repository.repositoryPath}
+            changedByThread={changed.some(
+              (entry) => entry.repositoryPath === repository.repositoryPath,
+            )}
+          />
+        ))}
+    </>
+  );
+}
+
+function RepositoryChanges(
+  props: BesideRepositoriesProps & {
+    readonly repository: ThreadGitRepository;
+    readonly diffSelected: boolean;
+    readonly changedByThread: boolean;
+  },
+) {
+  const { repository } = props;
+  const changes = useThreadChanges({
+    environmentId: props.environmentId,
+    threadRef: props.threadRef,
+    cwd: repository.cwd,
+    workspaceRevision: props.workspaceRevision,
+    enabled: true,
+    diffSelected: props.diffSelected,
+    beside: props.changedByThread ? "changed" : "unchanged",
+  });
+  if (changes.files.length === 0) return null;
+  const root = changes.repositoryRoot ?? repository.cwd;
+  const showFile = (path: string) => {
+    if (!props.diffSelected) {
+      useDiffPanelStore.getState().selectGitRepository(props.threadRef, repository.repositoryPath);
+    }
+    props.onShowChanges(path);
+  };
+  return (
+    <div data-repository-changes className="flex shrink-0 flex-col">
+      <RepositoryHeading name={repository.name} />
+      {changes.files.map((file) => {
+        // Named from the thread's folder, as open file tabs and the brief name files.
+        const workspacePath = resolveDiffPathForWorkspace({
+          filePath: joinDiffFilePath(root, file.path),
+          workspaceRoot: props.cwd,
+          repositoryRoot: undefined,
+        });
+        return (
+          <ChangeRow
+            key={`${file.previousPath ?? ""}\u0000${file.path}`}
+            file={file}
+            status={changeStatus(file)}
+            attention={
+              workspacePath === null ? undefined : briefAttention(props.brief, [workspacePath])
+            }
+            shown={workspacePath !== null && workspacePath === props.activeFilePath}
+            agentEditing={workspacePath !== null && workspacePath === props.agentEditPath}
+            onSelect={() => showFile(file.path)}
+          />
+        );
+      })}
+    </div>
+  );
+}
+
 /**
  * The code layout's leading column: the files changed on the thread's branch, then the
  * repository tree. It stays put while the panel beside it switches between the diff and files.
  */
 const CodeRail = memo(function CodeRail(props: CodeRailProps) {
   const gt = useGT();
-  const theme = useRenderedAppearance();
   const railArea = workspaceAreaProps("files", 3.5, gt`Files`);
   const { width, handlers } = useResizableWidth({
     storageKey: CODE_RAIL_WIDTH_STORAGE_KEY,
@@ -115,13 +312,24 @@ const CodeRail = memo(function CodeRail(props: CodeRailProps) {
     maxWidth: CODE_RAIL_MAX_WIDTH,
     edge: "right",
   });
+  const diffRepositoryPath = useDiffPanelStore((state) =>
+    selectThreadGitRepositoryPath(state, props.threadRef),
+  );
   const changes = useThreadChanges({
     environmentId: props.environmentId,
     threadRef: props.threadRef,
     cwd: props.cwd,
     workspaceRevision: props.workspaceRevision,
     enabled: true,
+    diffSelected: diffRepositoryPath === null,
   });
+  // The rows above any other repository's are the thread folder's, which the diff must read.
+  const showThreadFolderChanges = (path: string | null) => {
+    if (diffRepositoryPath !== null) {
+      useDiffPanelStore.getState().selectGitRepository(props.threadRef, null);
+    }
+    props.onShowChanges(path);
+  };
   const rows = changes.files.map((file) => {
     const workspacePath = resolveDiffPathForWorkspace({
       filePath: file.path,
@@ -146,7 +354,9 @@ const CodeRail = memo(function CodeRail(props: CodeRailProps) {
   const reviewShown =
     useDiffPanelStore(
       (state) => selectThreadDiffPanelSelection(state.byThreadKey, props.threadRef).kind,
-    ) === "branch" && props.changesActive;
+    ) === "branch" &&
+    props.changesActive &&
+    diffRepositoryPath === null;
   const [contentSearch, setContentSearch] = useState(EMPTY_CONTENT_SEARCH);
   const [view, setView] = useLocalStorage(RAIL_VIEW_STORAGE_KEY, "changes", RailView);
   const [folded, setFolded] = useState<ReadonlySet<ChangeGroup>>(() => new Set(["mechanical"]));
@@ -185,13 +395,6 @@ const CodeRail = memo(function CodeRail(props: CodeRailProps) {
       ? []
       : [{ path: row.workspacePath, status: row.status }],
   );
-  const statusLabel: Partial<Record<GitStatus, string>> = {
-    added: gt`Added`,
-    deleted: gt`Deleted`,
-    modified: gt`Modified`,
-    renamed: gt`Renamed`,
-  };
-
   return (
     <aside
       {...railArea}
@@ -293,7 +496,7 @@ const CodeRail = memo(function CodeRail(props: CodeRailProps) {
         ) : null}
       </div>
       {view === "changes" ? (
-        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-1.5 pb-2">
+        <div className="group/changes flex min-h-0 flex-1 flex-col overflow-y-auto px-1.5 pb-2">
           <button
             type="button"
             aria-current={reviewShown ? "true" : undefined}
@@ -301,7 +504,7 @@ const CodeRail = memo(function CodeRail(props: CodeRailProps) {
               "flex h-7 shrink-0 items-center gap-2 rounded-md px-2 text-left text-xs outline-hidden hover:bg-foreground/7 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
               reviewShown && "bg-foreground/12",
             )}
-            onClick={() => props.onShowChanges(null)}
+            onClick={() => showThreadFolderChanges(null)}
           >
             <span className="min-w-0 flex-1 truncate font-medium">
               <T>Review</T>
@@ -315,6 +518,12 @@ const CodeRail = memo(function CodeRail(props: CodeRailProps) {
               />
             ) : null}
           </button>
+          {changes.files.length > 0 ? (
+            <RepositoryHeading
+              name={props.projectName}
+              className="hidden group-has-[[data-repository-changes]]/changes:flex"
+            />
+          ) : null}
           {groups.map(({ group, rows: groupRows }) => {
             const headed = grouped && group === "mechanical";
             const isFolded = headed && folded.has(group);
@@ -343,60 +552,19 @@ const CodeRail = memo(function CodeRail(props: CodeRailProps) {
                 ) : null}
                 {isFolded
                   ? null
-                  : groupRows.map(({ file, workspacePath, status, attention }) => {
-                      const slash = file.path.lastIndexOf("/");
-                      const name = slash === -1 ? file.path : file.path.slice(slash + 1);
-                      const directory = slash === -1 ? "" : file.path.slice(0, slash);
-                      const shown =
-                        workspacePath !== null && workspacePath === props.activeFilePath;
-                      return (
-                        <button
-                          key={`${file.previousPath ?? ""}\u0000${file.path}`}
-                          type="button"
-                          aria-current={shown ? "true" : undefined}
-                          className={cn(
-                            "flex h-7 shrink-0 items-center gap-1.5 rounded-md px-2 text-left text-xs outline-hidden hover:bg-foreground/7 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
-                            shown && "bg-foreground/12",
-                          )}
-                          onClick={() => props.onShowChanges(file.path)}
-                        >
-                          <PierreEntryIcon pathValue={file.path} kind="file" theme={theme} />
-                          <span
-                            aria-label={`${name}, ${statusLabel[status] ?? ""}`}
-                            className={cn(
-                              "shrink-0 truncate",
-                              STATUS_CLASS[status],
-                              status === "deleted" && "line-through",
-                            )}
-                          >
-                            {name}
-                          </span>
-                          <span className="min-w-0 flex-1 truncate text-muted-foreground">
-                            {directory}
-                          </span>
-                          {workspacePath !== null && workspacePath === props.agentEditPath ? (
-                            <span
-                              role="img"
-                              aria-label={gt`The agent is editing this file`}
-                              className="size-1.5 shrink-0 rounded-full bg-primary"
-                            />
-                          ) : null}
-                          {attention === "read" ? (
-                            <EyeIcon
-                              role="img"
-                              aria-label={gt`The agent says to read this closely`}
-                              className="size-3 shrink-0 text-warning-foreground"
-                            />
-                          ) : null}
-                          <DiffStatLabel
-                            additions={file.additions}
-                            deletions={file.deletions}
-                            layout="inline"
-                            className="shrink-0 text-2xs"
-                          />
-                        </button>
-                      );
-                    })}
+                  : groupRows.map(({ file, workspacePath, status, attention }) => (
+                      <ChangeRow
+                        key={`${file.previousPath ?? ""}\u0000${file.path}`}
+                        file={file}
+                        status={status}
+                        attention={attention}
+                        shown={workspacePath !== null && workspacePath === props.activeFilePath}
+                        agentEditing={
+                          workspacePath !== null && workspacePath === props.agentEditPath
+                        }
+                        onSelect={() => showThreadFolderChanges(file.path)}
+                      />
+                    ))}
               </div>
             );
           })}
@@ -409,7 +577,7 @@ const CodeRail = memo(function CodeRail(props: CodeRailProps) {
               {gt`${{ error: changes.error }} Click to retry.`}
             </button>
           ) : !changes.isRepo ? (
-            <p className="px-2 py-1 text-xs text-muted-foreground">
+            <p className="px-2 py-1 text-xs text-muted-foreground group-has-[[data-repository-changes]]/changes:hidden">
               <T>This folder is not a Git repository.</T>
             </p>
           ) : !changes.loaded ? (
@@ -417,10 +585,21 @@ const CodeRail = memo(function CodeRail(props: CodeRailProps) {
               <T>Loading changes…</T>
             </p>
           ) : changes.files.length === 0 ? (
-            <p className="px-2 py-1 text-xs text-muted-foreground">
+            <p className="px-2 py-1 text-xs text-muted-foreground group-has-[[data-repository-changes]]/changes:hidden">
               <T>No changes on this branch yet.</T>
             </p>
           ) : null}
+          <BesideRepositoryChanges
+            environmentId={props.environmentId}
+            threadRef={props.threadRef}
+            cwd={props.cwd}
+            workspaceRevision={props.workspaceRevision}
+            threadFolderIsRepo={changes.isRepo}
+            brief={props.brief}
+            activeFilePath={props.activeFilePath}
+            agentEditPath={props.agentEditPath}
+            onShowChanges={props.onShowChanges}
+          />
         </div>
       ) : view === "files" ? (
         <div className="flex min-h-0 flex-1 flex-col">

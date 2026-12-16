@@ -2,7 +2,7 @@ import { revisionedQuery } from "@t3tools/client-runtime/state/revisionedQuery";
 import type { EnvironmentId, ScopedThreadRef } from "@t3tools/contracts";
 
 import { resolveDiffPathForWorkspace } from "~/diffFileActions";
-import { selectThreadBranchBaseRef, useDiffPanelStore } from "~/diffPanelStore";
+import { selectThreadGitRepositoryPath, useDiffPanelStore } from "~/diffPanelStore";
 import { useEnvironmentQuery } from "~/state/query";
 import { reviewEnvironment } from "~/state/review";
 
@@ -35,14 +35,18 @@ export function useFileChangeMarks(input: {
 }): FileChangeMarksView {
   const { environmentId, threadRef, cwd, relativePath, revision } = input;
   const enabled = revision !== undefined && relativePath !== null;
+  const diffRepositoryPath = useDiffPanelStore((state) =>
+    selectThreadGitRepositoryPath(state, threadRef),
+  );
   const changes = useThreadChanges({
     environmentId,
     threadRef,
     cwd,
     workspaceRevision: revision ?? null,
     enabled,
+    diffSelected: diffRepositoryPath === null,
   });
-  const baseRef = useDiffPanelStore((state) => selectThreadBranchBaseRef(state, threadRef));
+  const { baseRef } = changes;
   const file =
     enabled && cwd !== null
       ? changes.files.find(

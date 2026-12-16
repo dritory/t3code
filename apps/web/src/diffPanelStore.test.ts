@@ -146,4 +146,28 @@ describe("diffPanelStore", () => {
     store.removeThread(other);
     expect(repository(other)).toBeNull();
   });
+
+  it("drops the commit and base ref of the repository being left", () => {
+    const ref = { environmentId: EnvironmentId.make("env"), threadId: ThreadId.make("thread") };
+    const threadKey = scopedThreadKey(ref);
+    const store = useDiffPanelStore.getState();
+    store.selectBranchBaseRef(ref, "release");
+    store.selectCommit(ref, "abc123", null);
+    store.selectGitRepository(ref, "/work/api");
+    expect(useDiffPanelStore.getState().byThreadKey[threadKey]).toEqual({
+      kind: "branch",
+      baseRef: null,
+    });
+    expect(useDiffPanelStore.getState().branchBaseRefByThreadKey[threadKey]).toBeNull();
+
+    store.selectBranchBaseRef(ref, "release");
+    store.selectGitScope(ref, "unstaged");
+    store.selectGitRepository(ref, null);
+    expect(useDiffPanelStore.getState().byThreadKey[threadKey]).toEqual({ kind: "unstaged" });
+    store.selectGitScope(ref, "branch");
+    expect(useDiffPanelStore.getState().byThreadKey[threadKey]).toEqual({
+      kind: "branch",
+      baseRef: null,
+    });
+  });
 });

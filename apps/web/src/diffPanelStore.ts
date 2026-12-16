@@ -184,13 +184,31 @@ export const useDiffPanelStore = create<DiffPanelStoreState>()(
           };
         }),
       selectGitRepository: (ref, repositoryPath) =>
-        set((state) => ({
-          gitRepositoryPathByThreadKey: withGitRepositoryPath(
+        set((state) => {
+          const threadKey = scopedThreadKey(ref);
+          if ((state.gitRepositoryPathByThreadKey[threadKey] ?? null) === repositoryPath) {
+            return state;
+          }
+          const gitRepositoryPathByThreadKey = withGitRepositoryPath(
             state.gitRepositoryPathByThreadKey,
-            scopedThreadKey(ref),
+            threadKey,
             repositoryPath,
-          ),
-        })),
+          );
+          const previous = state.byThreadKey[threadKey];
+          if (previous?.kind !== "commit" && branchBaseRef(state, threadKey) === null) {
+            return { gitRepositoryPathByThreadKey };
+          }
+          // A commit or base ref of the repository being left means nothing in the next one.
+          return {
+            gitRepositoryPathByThreadKey,
+            byThreadKey: {
+              ...state.byThreadKey,
+              [threadKey]:
+                previous?.kind === "unstaged" ? previous : { kind: "branch", baseRef: null },
+            },
+            branchBaseRefByThreadKey: { ...state.branchBaseRefByThreadKey, [threadKey]: null },
+          };
+        }),
       reconcileTurnSelection: (ref, availableTurnIds) =>
         set((state) => {
           const threadKey = scopedThreadKey(ref);

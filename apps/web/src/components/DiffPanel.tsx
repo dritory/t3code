@@ -97,7 +97,6 @@ import {
   useThreadCheckpointSummaries,
   useQuietThreadShell,
   useQuietThreadVisibleTurnItems,
-  useQuietThreadProjection,
 } from "../state/entities";
 import { useClientSettings, updateClientSettings } from "../hooks/useSettings";
 import { formatRelativeTimeLabel, formatShortTimestamp } from "../timestampFormat";
@@ -139,7 +138,6 @@ import { useEnvironmentQuery, useEnvironmentQueryRefresh } from "../state/query"
 import { useAtomCommand } from "../state/use-atom-command";
 import { serverEnvironment } from "../state/server";
 import { reviewEnvironment } from "../state/review";
-import { filesystemEnvironment } from "../state/filesystem";
 import { vcsEnvironment } from "../state/vcs";
 import { buildBaseRefChoices, filterBaseRefChoices } from "../lib/baseRefChoices";
 import { createGitDiffFileContentsLoader } from "../lib/diffFileContents";
@@ -153,18 +151,17 @@ import { projectCommitUrl } from "@t3tools/client-runtime/change-request-links";
 import {
   isRelativePathInsideFolder,
   repositorySectionForPath,
-  threadChangedRepositories,
-  threadGitRepositories,
   turnDiffSections,
   type TurnDiffSection,
 } from "@t3tools/client-runtime/state/thread-repositories";
 import { useOpenLink } from "../browser/useOpenLink";
+import { useRetainedScopedValue } from "../hooks/useRetainedScopedValue";
+import { diffGitRepository, useThreadGitRepositories } from "./code/useThreadGitRepositories";
 
 type DiffThemeType = "light" | "dark";
 const AUTOMATIC_BASE_REF = "__automatic_base_ref__";
 const ALL_REPOSITORIES = "__all_repositories__";
 const THREAD_FOLDER = "__thread_folder__";
-const NO_GIT_REPOSITORIES: ReturnType<typeof threadChangedRepositories> = Object.freeze([]);
 const NO_TURN_DIFF_SECTIONS: ReadonlyArray<TurnDiffSection> = [];
 const DIFF_FILE_TREE_STORAGE_KEY = "t3code.diffFileTreeOpen";
 
@@ -251,30 +248,6 @@ const DiffFileHeaderSuffix = memo(function DiffFileHeaderSuffix({
     </>
   );
 });
-
-function useRetainedScopedValue<T>(
-  scopeKey: string | null,
-  value: T | null,
-  retain: boolean,
-): T | null {
-  const [retained, setRetained] = useState<{ readonly scopeKey: string; readonly value: T } | null>(
-    null,
-  );
-  if (
-    scopeKey !== null &&
-    value !== null &&
-    (retained?.scopeKey !== scopeKey || retained.value !== value)
-  ) {
-    setRetained({ scopeKey, value });
-  } else if (
-    retained !== null &&
-    (scopeKey === null || (value === null && retained.scopeKey !== scopeKey))
-  ) {
-    setRetained(null);
-  }
-  if (value !== null) return value;
-  return retain && scopeKey !== null && retained?.scopeKey === scopeKey ? retained.value : null;
-}
 
 interface DiffPanelProps {
   mode?: DiffPanelMode;
@@ -383,62 +356,25 @@ export default function DiffPanel({
   const threadFolderIsRepo = gitStatusData?.isRepo ?? true;
   // The checkout the Git scopes read: the thread's folder, or a repository the thread changed.
   // A plain folder has no history of its own, so it starts on the latest one changed.
-  const repositoryStructure = useQuietThreadProjection(routeThreadRef);
-  const tracksFolders = (activeProject?.trackedFolders?.length ?? 0) > 0;
-  const threadWorktreePath = activeThread?.worktreePath ?? null;
-  // Unchanged repositories are listed too: work done outside a turn only shows in these scopes.
-  const taskFolderScopeKey =
-    tracksFolders && activeThread != null && threadWorktreePath !== null
-      ? JSON.stringify([activeThread.environmentId, threadWorktreePath])
-      : null;
-  const taskFolderQuery = useEnvironmentQuery(
-    visible && tracksFolders && activeThread != null && threadWorktreePath !== null
-      ? filesystemEnvironment.taskFolder({
-          environmentId: activeThread.environmentId,
-          input: { worktreePath: threadWorktreePath },
-        })
-      : null,
-  );
-  const taskFolderData = useRetainedScopedValue(taskFolderScopeKey, taskFolderQuery.data, !visible);
-  const projectFoldersScopeKey =
-    tracksFolders && activeThread != null && threadWorktreePath === null
-      ? JSON.stringify([activeThread.environmentId, activeThread.projectId])
-      : null;
-  const projectFoldersQuery = useEnvironmentQuery(
-    visible && tracksFolders && activeThread != null && threadWorktreePath === null
-      ? filesystemEnvironment.listFolders({
-          environmentId: activeThread.environmentId,
-          input: { projectId: activeThread.projectId },
-        })
-      : null,
-  );
-  const projectFoldersData = useRetainedScopedValue(
-    projectFoldersScopeKey,
-    projectFoldersQuery.data,
-    !visible,
-  );
-  const gitRepositories = threadGitRepositories({
-    changed:
-      repositoryStructure === null
-        ? NO_GIT_REPOSITORIES
-        : threadChangedRepositories(repositoryStructure.projection),
-    taskFolder: taskFolderData?.taskFolder ?? null,
-    folders: projectFoldersData?.folders ?? null,
-    threadCwd: activeCwd ?? null,
-  });
+  const { repositories: gitRepositories, isPending: gitRepositoriesPending } =
+    useThreadGitRepositories({
+      environmentId: activeThread?.environmentId ?? null,
+      threadRef: routeThreadRef,
+      projectId: activeThread?.projectId ?? null,
+      worktreePath: activeThread?.worktreePath ?? null,
+      threadCwd: activeCwd ?? null,
+      tracksFolders: (activeProject?.trackedFolders?.length ?? 0) > 0,
+      enabled: visible,
+    });
   const gitRepositoryPath = useDiffPanelStore((state) =>
     selectThreadGitRepositoryPath(state, panelThreadRef),
-  );
-  const savedGitRepository = gitRepositories.find(
-    (repository) => repository.repositoryPath === gitRepositoryPath,
   );
   // Until the listing names the saved repository, reading the thread folder would show its history.
   const gitRepositoryResolving =
     gitRepositoryPath !== null &&
-    savedGitRepository === undefined &&
-    (taskFolderQuery.isPending || projectFoldersQuery.isPending);
-  const gitRepository =
-    savedGitRepository ?? (threadFolderIsRepo ? null : (gitRepositories[0] ?? null));
+    !gitRepositories.some((repository) => repository.repositoryPath === gitRepositoryPath) &&
+    gitRepositoriesPending;
+  const gitRepository = diffGitRepository(gitRepositories, gitRepositoryPath, threadFolderIsRepo);
   const gitCwd = gitRepositoryResolving ? null : (gitRepository?.cwd ?? activeCwd);
   const isGitRepo = threadFolderIsRepo || gitRepository !== null;
   const turnDiffSummaries = useThreadCheckpointSummaries(routeThreadRef);
@@ -1271,10 +1207,6 @@ export default function DiffPanel({
     const nextPath = value === THREAD_FOLDER ? null : value;
     if (nextPath === (gitRepository?.repositoryPath ?? null)) return;
     if (panelThreadRef) useDiffPanelStore.getState().selectGitRepository(panelThreadRef, nextPath);
-    // A commit or base ref of the repository being left means nothing in the next one.
-    if (selectedCommitSha === null && rememberedBaseRef === null) return;
-    selectBranchBaseRef(null);
-    if (selectedGitScope === "unstaged") selectGitScope("unstaged");
   };
   const selectedTurnValue = selectedTurn ? `turn:${selectedTurn.runId}` : "";
   const selectedCommitValue = selectedCommitSha !== null ? `commit:${selectedCommitSha}` : "";

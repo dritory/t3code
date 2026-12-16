@@ -2,7 +2,12 @@ import {
   branchChangesStatusRevision,
   revisionedQuery,
 } from "@t3tools/client-runtime/state/revisionedQuery";
-import type { EnvironmentId, ReviewDiffFileStat, ScopedThreadRef } from "@t3tools/contracts";
+import type {
+  EnvironmentId,
+  ReviewDiffFileStat,
+  ScopedThreadRef,
+  VcsStatusResult,
+} from "@t3tools/contracts";
 
 import {
   selectThreadBranchBaseRef,
@@ -28,6 +33,8 @@ export interface ThreadChanges {
   readonly isRepo: boolean;
   /** Changes with Git status, for reads that must follow a commit or checkout. */
   readonly statusRevision: string | undefined;
+  /** The base the branch is compared with, when the diff panel's remembered one applies. */
+  readonly baseRef: string | null;
   readonly refresh: () => void;
 }
 
@@ -41,20 +48,36 @@ export function useThreadChanges(input: {
   readonly cwd: string | null;
   readonly workspaceRevision: string | null;
   readonly enabled: boolean;
+  /** Whether the diff panel reads this checkout; its remembered base ref belongs to that one. */
+  readonly diffSelected: boolean;
+  /**
+   * A repository beside the thread's folder, one of possibly many: its status leaves out the
+   * remote, and one the thread never changed is diffed only once its status shows it may differ.
+   */
+  readonly beside?: "changed" | "unchanged";
 }): ThreadChanges {
-  const { environmentId, threadRef, cwd, workspaceRevision } = input;
+  const { environmentId, threadRef, cwd, workspaceRevision, diffSelected, beside } = input;
   const { canReadFiles } = useFilesystemReadAccess(environmentId);
   const defaultIgnoreWhitespace = useClientSettings((settings) => settings.diffIgnoreWhitespace);
   const ignoreWhitespace =
     useDiffPanelSessionStore((state) => state.ignoreWhitespace) ?? defaultIgnoreWhitespace;
-  const baseRef = useDiffPanelStore((state) => selectThreadBranchBaseRef(state, threadRef));
+  const rememberedBaseRef = useDiffPanelStore((state) =>
+    selectThreadBranchBaseRef(state, threadRef),
+  );
+  const baseRef = diffSelected ? rememberedBaseRef : null;
   const readCwd = input.enabled && canReadFiles ? cwd : null;
   const status = useEnvironmentQuery(
-    readCwd === null ? null : vcsEnvironment.status({ environmentId, input: { cwd: readCwd } }),
+    readCwd === null
+      ? null
+      : vcsEnvironment.status({
+          environmentId,
+          input: beside ? { cwd: readCwd, includeRemote: false } : { cwd: readCwd },
+        }),
   );
   const statusRevision = branchChangesStatusRevision(status.data);
+  const readsDiff = beside !== "unchanged" || diffSelected || mayHaveBranchChanges(status.data);
   const preview = useEnvironmentQuery(
-    readCwd === null
+    readCwd === null || !readsDiff
       ? null
       : revisionedQuery(
           reviewEnvironment.diffPreview({
@@ -81,6 +104,13 @@ export function useThreadChanges(input: {
     repositoryRoot: status.data?.workingTree.rootPath,
     isRepo: status.data?.isRepo ?? true,
     statusRevision,
+    baseRef,
     refresh: preview.refresh,
   };
+}
+
+// Status without the remote has no branch totals; a clean default branch is the one case it can
+// rule out. Commits on it that were never pushed are missed, unless a turn changed the repository.
+function mayHaveBranchChanges(status: VcsStatusResult | null): boolean {
+  return status !== null && status.isRepo && (status.hasWorkingTreeChanges || !status.isDefaultRef);
 }
